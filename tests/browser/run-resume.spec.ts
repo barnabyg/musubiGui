@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { readdir } from 'node:fs/promises';
+import { readdir, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { exists, runResume, runWorkspace, type RunRecord } from './runHarness';
 
@@ -196,6 +196,15 @@ test('a stopped Run resumes saved optimizer state through the UI after a backend
         { timeout: 240_000 },
       )
       .toBeTruthy();
+    const outputsUrl = `${app.url}/api/runs/${original.id}/outputs`;
+    const outputs = (await (await page.request.get(outputsUrl)).json()) as {
+      outputs: { name: string; status: string }[];
+    };
+    const discarded = outputs.outputs.find((item) =>
+      item.name.endsWith('-step00000001.safetensors'),
+    )!;
+    expect(discarded.status).toBe('available');
+    await unlink(path.join(original.directory, discarded.name));
     await page.getByRole('button', { name: 'Stop now', exact: true }).click();
     // Stop now says what it loses; Save and stop would keep it.
     await expect(page.getByRole('dialog')).toContainText(
@@ -211,6 +220,17 @@ test('a stopped Run resumes saved optimizer state through the UI after a backend
     await app.crash();
     await app.start();
     await page.reload();
+    const rescanned = await (await page.request.get(outputsUrl)).json();
+    expect(rescanned.outputs).toContainEqual(
+      expect.objectContaining({
+        name: discarded.name,
+        status: 'missing',
+        error: null,
+      }),
+    );
+    await expect(page.getByText(discarded.name, { exact: false })).toHaveCount(
+      0,
+    );
     const resume = runResume(page);
     await expect(
       page.getByRole('button', { name: 'Resume', exact: true }),

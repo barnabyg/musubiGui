@@ -27,8 +27,14 @@ def record_checkpoints(store: RunStore, run: dict[str, Any], stage: dict[str, An
         directory=paths.previews,
     )
     removed = remove_final_duplicate_saves(run, stage)
-    checkpoints = list(paths.directory.glob("*.safetensors"))
-    if not any(file.stat().st_size > 0 for file in checkpoints):
+    checkpoints = []
+    for file in paths.directory.glob("*.safetensors"):
+        try:
+            if file.stat().st_size > 0:
+                checkpoints.append(file)
+        except FileNotFoundError:
+            continue  # An interval checkpoint can be discarded while this stage finishes.
+    if not checkpoints:
         raise ValueError("Training exited successfully but no nonempty checkpoint was found.")
     store.update(
         run_id,
