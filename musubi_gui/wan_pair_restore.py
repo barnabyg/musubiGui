@@ -22,6 +22,7 @@ from musubi_gui.run_restore import (
 )
 from musubi_gui.snapshots import digest_file
 from musubi_gui.wan_pair_plan import argument, paired_stages, set_argument
+from musubi_gui.wan_pair_runtime import reusable_pair_inputs
 
 if TYPE_CHECKING:
     from musubi_gui.job_models import Job
@@ -51,17 +52,16 @@ def restored_pair(
         if snapshot:
             files = dict(snapshot.input_files)
         else:
+            if original.get("pair_sources"):
+                original = {**original, "input_files": reusable_pair_inputs(original)}
             files = revision_inputs(original, revision, directory) if revision else dict(original["input_files"])
         for source in sources.values():
             for name, expected in source["files"].items():
-                file = str(Path(source["path"]) / name)
-                if digest_file(Path(file)) != expected:
+                if digest_file(Path(source["path"]) / name) != expected:
                     raise ValueError("Paired expert state changed before restoration.")
-                files[file] = expected
             checkpoint = source["checkpoint"]
             if digest_file(Path(checkpoint["path"])) != checkpoint["sha256"]:
                 raise ValueError("Paired checkpoint changed before restoration.")
-            files[checkpoint["path"]] = checkpoint["sha256"]
         copies = []
         for expert, source in sources.items():
             checkpoint = source["checkpoint"]
@@ -69,7 +69,6 @@ def restored_pair(
             target = directory / f"{stem}-{expert}-step{checkpoint['steps']:08d}.safetensors"
             copies.append((checkpoint["path"], target, checkpoint["sha256"]))
             source["checkpoint"] = {**checkpoint, "path": str(target)}
-            files[str(target)] = checkpoint["sha256"]
         # A refreshed segment's templates start with its cache stages, which the schedule keeps first.
         templates = revision_stages(original, revision, directory, snapshot) if revision else []
         for stage_name in () if revision else ("train", "generate"):

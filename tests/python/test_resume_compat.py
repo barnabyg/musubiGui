@@ -272,6 +272,11 @@ def test_an_unreadable_frozen_revision_is_refused() -> None:
 def run_record(tmp_path: Path, name: str, created: str, **fields: Any) -> dict[str, Any]:
     directory = tmp_path / name
     (directory / "state").mkdir(parents=True)
+    for state in fields.get("saved_states", []):
+        if state.get("valid"):
+            saved = directory / "state" / f"Job-step{state['resume_step']:08d}-state"
+            saved.mkdir()
+            state["path"] = str(saved)
     return {"id": name, "created": created, "status": "stopped", "directory": str(directory), "job": frozen(), **fields}
 
 
@@ -347,7 +352,11 @@ def test_the_job_training_names_the_latest_save_from_uninspected_state_folders(t
     completed = run_record(tmp_path, "completed", "2026-01-02", status="completed", job=target)
     (Path(completed["directory"]) / "state" / "Job-r2-state").mkdir()
     assert named_save_step(completed) == 500
-    assert named_save_step({**run, "saved_states": [{"valid": True, "resume_step": 120}]}) == 120
+    saved = state_folder / "Job-r2-step00000300-state"
+    inspected = {**run, "saved_states": [{"valid": True, "path": str(saved), "resume_step": 120}]}
+    assert named_save_step(inspected) == 120
+    saved.rmdir()
+    assert job_training([inspected], "job")["resume"] is None
     # Paired Wan folders name each expert's local steps.
     paired = {**run, "job": {**frozen(), "config": {**frozen()["config"], "recipe": "alternating"}}}
     assert named_save_step(paired) is None
@@ -366,8 +375,13 @@ def test_job_review_uses_uninspected_state_folders_without_a_saved_step(tmp_path
 
 
 def test_job_review_reports_an_unreadable_frozen_revision(tmp_path: Path) -> None:
-    run = run_record(tmp_path, "old", "2026-01-01", job={"id": "job", "config": {"rank": "many"}})
-    run["saved_states"] = [{"valid": True, "resume_step": 3}]
+    run = run_record(
+        tmp_path,
+        "old",
+        "2026-01-01",
+        job={"id": "job", "config": {"rank": "many"}},
+        saved_states=[{"valid": True, "resume_step": 3}],
+    )
     section = resume_review([run], edited(frozen()))
     assert section is not None and not section["compatible"]
     assert "prepare a new Run" in section["errors"][0]

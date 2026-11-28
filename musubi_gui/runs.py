@@ -45,7 +45,7 @@ from musubi_gui.saved_state import discover_states
 from musubi_gui.settings import Settings, atomic_json, load_settings, managed_settings
 from musubi_gui.snapshots import identify_snapshot, materialize_snapshot, verify_inputs
 from musubi_gui.step_offset import numbers_continuously, segment_step_offset
-from musubi_gui.wan_pair_runtime import is_paired, paired_saved_states, stage_log
+from musubi_gui.wan_pair_runtime import is_paired, paired_saved_states, reusable_pair_inputs, stage_log
 
 
 @dataclass
@@ -148,7 +148,7 @@ class RunService:
             raise ValueError(
                 "This Run uses an external training installation. Prepare a new Run with the managed checkout."
             )
-        verify_inputs(run)
+        verify_inputs({**run, "input_files": reusable_pair_inputs(run)} if run.get("pair_sources") else run)
 
     def _request_training(self, run_id: str, *, allow_wait: bool) -> dict[str, Any]:
         if not self.fixture_mode:
@@ -336,7 +336,14 @@ class RunService:
         for state in states:
             if state["valid"]:
                 state["resume_step"] = resume_step(run, state)
-        self.store.update(run_id, lambda r: r.update(saved_states=states))
+        # Preserve old seals if a discarded save is later put back. Only present saves are offered.
+        present = {state["id"] for state in states}
+        absent = [
+            {**old, "valid": False}
+            for old in retained_states(run, run.get("saved_states", []))
+            if old["id"] not in present and (old.get("sources") or old.get("files"))
+        ]
+        self.store.update(run_id, lambda r: r.update(saved_states=[*states, *absent]))
         return states
 
     def retain_checkpoints(self, run_id: str) -> None:

@@ -452,6 +452,15 @@ def test_saved_optimizer_state_restores_as_a_new_segment_and_rejects_tampering(t
         # Step numbering continues from the saved step to the requested total.
         assert (segment["step_offset"], segment["target_steps"], segment["counter_resets"]) == (2, 3, False)
         state_path = Path(states[0]["path"])
+        moved = state_path.rename(tmp_path / "discarded-state")
+        remaining = service.saved_states(run["id"])
+        assert [(save["optimizer_step"], save["valid"]) for save in remaining] == [(1, True)]
+        surviving = service.saved_states(restored["id"])[0]
+        third = service.restore_state(restored["id"], surviving["id"], 4, confirmed=True)
+        wait_for(service, third["id"], "completed")
+        command = next(stage["args"] for stage in third["stages"] if stage["name"] == "train")
+        assert command.count("--resume") == 1 and str(state_path) not in command
+        moved.rename(state_path)
         (state_path / "optimizer.bin").write_bytes(b"incomplete")
         with pytest.raises(ValueError, match="changed|incomplete"):
             service.restore_state(run["id"], states[0]["id"], states[0]["resume_step"] + 1, confirmed=True)

@@ -251,7 +251,11 @@ def apply_retention(
             if source.exists():
                 if target.exists():
                     raise ValueError("Retention quarantine already contains a different save.")
-                source.rename(target)
+                try:
+                    source.rename(target)
+                except FileNotFoundError:
+                    if source.exists():
+                        raise
             if target.is_dir():
                 shutil.rmtree(target)
             elif target.exists():
