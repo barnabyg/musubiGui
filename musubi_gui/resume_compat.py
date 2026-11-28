@@ -242,9 +242,15 @@ def _saved_step(run: dict[str, Any]) -> tuple[bool, int | None]:
     Never hashes or probes: Job review reads only what Inspect saved states recorded, or that state folders exist.
     """
     recorded = run.get("saved_states") or []
-    valid = [state for state in recorded if state.get("valid") and "resume_step" in state]
-    if valid:
-        return True, max(int(state["resume_step"]) for state in valid)
+    valid = (state for state in recorded if state.get("valid") and "resume_step" in state)
+    for state in sorted(valid, key=lambda item: int(item["resume_step"]), reverse=True):
+        if all(
+            source.get("path")
+            and Path(source["path"]).is_dir()
+            and ("checkpoint" not in source or Path(source["checkpoint"]["path"]).is_file())
+            for source in state.get("sources", {"model": state}).values()
+        ):
+            return True, int(state["resume_step"])
     if recorded:
         return False, None
     return bool(_state_folders(run)), None

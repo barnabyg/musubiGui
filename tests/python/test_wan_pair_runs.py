@@ -1,3 +1,4 @@
+import shutil
 import time
 from pathlib import Path
 
@@ -269,6 +270,50 @@ def test_missing_old_phase_does_not_invalidate_a_later_complete_pair(tmp_path: P
         assert next(state for state in inspected if state["schedule_step"] == 4)["valid"]
     finally:
         service.close()
+
+
+def test_paired_segment_can_resume_after_its_original_saves_were_pruned(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root, job_id = paired_job(tmp_path, steps=4, expert_interval=1, instant=True, sample_enabled=False)
+    device = tmp_path / "gpu.sqlite"
+    service = RunService(root, fixture_mode=True, device_path=device)
+    try:
+        first = service.prepare(job_id, start=True)
+        wait_for(service, first["id"], "completed", device_released=True)
+        source = service.saved_states(first["id"])[-1]
+        # Older GUI versions also sealed the original state files as dataset inputs.
+        legacy_files = {}
+        for expert in source["sources"].values():
+            legacy_files.update({str(Path(expert["path"]) / name): digest for name, digest in expert["files"].items()})
+
+        def prune_after_both_experts_saved(run: dict, stage: dict) -> dict:
+            state = finish_phase(run, stage)
+            if stage["training"]["start"] == 5:
+                for expert in source["sources"].values():
+                    shutil.rmtree(expert["path"])
+                service.store.update(run["id"], lambda record: record["input_files"].update(legacy_files))
+            return state
+
+        monkeypatch.setattr("musubi_gui.run_stage_outputs.finish_phase", prune_after_both_experts_saved)
+        second = service.restore_state(first["id"], source["id"], 8, confirmed=True)
+        wait_for(service, second["id"], "completed", device_released=True)
+        assert all(not Path(expert["path"]).exists() for expert in source["sources"].values())
+        remaining = service.saved_states(first["id"])
+        assert all(state["valid"] for state in remaining)
+        assert source["id"] not in {state["id"] for state in remaining}
+        latest = service.saved_states(second["id"])[-1]
+        assert latest["valid"], latest["error"]
+    finally:
+        service.close()
+    restarted = RunService(root, fixture_mode=True, device_path=device)
+    try:
+        third = restarted.resume(second["id"], first["job"]["revision"], target_steps=10)
+        completed = wait_for(restarted, third["id"], "completed", device_released=True)
+        assert completed["segment"]["schedule_start"] == 8
+        assert legacy_files.keys().isdisjoint(completed["input_files"])
+    finally:
+        restarted.close()
 
 
 def test_smoke_presets_select_a_complete_expert_recipe(tmp_path: Path) -> None:

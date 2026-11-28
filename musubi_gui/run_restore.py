@@ -222,6 +222,10 @@ def restored_segment(
             if stage["name"] == "train":
                 args[args.index("--output_dir") + 1] = str(directory)
                 args[args.index("--max_train_steps") + 1] = str(additional_steps)
+                # Re-restoring a segment replaces the source it originally trained from.
+                while "--resume" in args:
+                    index = args.index("--resume")
+                    del args[index : index + 2]
                 args.extend(["--resume", state["path"]])
             else:
                 for flag, source, target in (

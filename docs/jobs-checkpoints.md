@@ -22,6 +22,13 @@ failure does not fail training; inspect its reported error before removing a qua
 remainder manually. Quarantined and intentionally pruned artifacts are not offered as outputs
 or restoration choices. Restored segments start their own retention journal.
 
+To free disk space yourself, delete whole older `*-state` folders under the Run's
+`state/` folder. After stopping and restarting the app, Resume offers the remaining
+complete saves. For alternating Wan, keep the latest state and matching LoRA for
+each expert. A resumed Run can still need its starting state until that expert
+has trained and saved again. With all usable states removed, Resume reports that
+there is no valid saved optimizer state.
+
 ### Across a training resumed in segments
 
 A training resumed in segments counts its saves as one Run does: the newest saves across all
@@ -50,7 +57,8 @@ and protected restoration sources cannot be counted as reclaimable storage.
 To verify manually, run from the repository root in PowerShell 7:
 
 ```powershell
-.\acceptance.cmd --workspace ".cache/retention-$([guid]::NewGuid().ToString('N'))" --wan-paired
+$fixture = ".cache/retention-$([guid]::NewGuid().ToString('N'))"
+.\acceptance.cmd --workspace $fixture --wan-paired
 ```
 
 Open WAN acceptance 1, set Training steps to 12 in Training, then steps per expert
@@ -61,6 +69,22 @@ restorable pair remain available. Inspect Run details for retention status, rest
 pair with **Train until step** four steps after its saved step, and confirm the new segment
 completes. Zero should retain
 history as before. This command uses synthetic CPU workers and does not qualify GPU training.
+
+To check manual deletion, use the same fixture with a longer target and **Maximum
+checkpoint saves to keep** set to 0. Once both Wan experts have several saves, delete
+their oldest step LoRAs and corresponding `state/*-state` folders in File Explorer.
+Let both experts save again, then use **Save and stop**. Expect **Stopped** and no
+missing-file errors for those steps. Stop the fixture server with Ctrl+C. From the
+same PowerShell session, reopen the fixture and choose **Resume**. The latest
+complete pair should be selected, and restoring it to a higher target should
+continue training.
+
+```powershell
+$previousState = $env:MUSUBI_GUI_STATE
+$env:MUSUBI_GUI_STATE = (Resolve-Path "$fixture/state").Path
+try { .\.venv\Scripts\python.exe -m musubi_gui --acceptance-fixture --port 8767 }
+finally { $env:MUSUBI_GUI_STATE = $previousState }
+```
 
 ## Disk estimates
 

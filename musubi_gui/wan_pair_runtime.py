@@ -18,6 +18,26 @@ def is_paired(run: dict[str, Any]) -> bool:
     return bool(run["job"].get("family") == "wan" and run["job"].get("config", {}).get("recipe") == PAIRED_RECIPE)
 
 
+def reusable_pair_inputs(run: dict[str, Any]) -> dict[str, str]:
+    """Older paired segments mixed their starting saves into the frozen dataset input list.
+
+    All segments share the output root. Only discard files in the Run layout's LoRA and
+    optimizer-state locations. The phase reading a save verifies it against its own seal.
+    """
+    root = Path(run["directory"]).parent
+    files = {}
+    for name, digest in run["input_files"].items():
+        path = Path(name)
+        if path.is_relative_to(root):
+            parts = path.relative_to(root).parts
+            if len(parts) == 2 and path.suffix == ".safetensors":
+                continue
+            if len(parts) >= 4 and parts[1] == "state" and parts[2].endswith("-state"):
+                continue
+        files[name] = digest
+    return files
+
+
 def stage_log(stage: dict[str, Any]) -> str:
     if stage.get("preview_step") is not None:
         return f"generate-preview-{stage['preview_step']:08d}.log"
@@ -55,11 +75,17 @@ def validate_phase_input(run: dict[str, Any], stage: dict[str, Any]) -> None:
         if "--resume" not in args:
             raise ValueError("The expert's previous training state is missing; refusing to restart it.")
         path = argument(args, "--resume")
-        # Restored segments have already frozen and checked all source state files as inputs.
         if Path(path).is_relative_to(Path(run["directory"])):
             if path not in run.get("pair_seals", {}):
                 raise ValueError("The previous expert phase has no validated saved state.")
             sealed_state(run, Path(path), before)
+        else:
+            source = run["pair_sources"][phase["expert"]]
+            if source["path"] != path or source["optimizer_step"] != before:
+                raise ValueError("The restored expert phase does not match its selected saved state.")
+            for name, expected_hash in source["files"].items():
+                if digest_file(Path(path) / name) != expected_hash:
+                    raise ValueError("Paired expert state changed before training.")
 
 
 def finish_phase(run: dict[str, Any], stage: dict[str, Any]) -> dict[str, Any]:
@@ -95,14 +121,16 @@ def paired_saved_states(run: dict[str, Any]) -> list[dict[str, Any]]:
                 "optimizer_step": phase["start"] + steps,
                 "interval": phase["interval"],
             }
+            checkpoint = paths.directory / (directory.name.removesuffix("-state") + ".safetensors")
+            old = previous.get(identity, {})
             try:
                 expected = phase[f"{phase['expert']}_before"] + steps
+                if not checkpoint.exists():
+                    continue
                 state = sealed_state(run, directory, expected)
-                checkpoint = paths.directory / (directory.name.removesuffix("-state") + ".safetensors")
                 complete_safetensors(checkpoint)
                 state["checkpoint"] = {"path": str(checkpoint), "steps": expected, "sha256": digest_file(checkpoint)}
-                old = previous.get(identity)
-                known = (old or {}).get("sources", {}).get(phase["expert"])
+                known = old.get("sources", {}).get(phase["expert"])
                 if known and (known["files"] != state["files"] or known["checkpoint"] != state["checkpoint"]):
                     raise ValueError("Expert saved state changed after it was recorded.")
                 # A later complete state is self-contained. A missing older counterpart must
@@ -116,26 +144,29 @@ def paired_saved_states(run: dict[str, Any]) -> list[dict[str, Any]]:
                         if counts["low"] == counts["high"]
                         else f"Paired recovery: low {counts['low']} / high {counts['high']}"
                     )
-                for expert, count in counts.items():
-                    if count and (expert not in sources or sources[expert]["optimizer_step"] != count):
-                        raise ValueError("The other expert's matching saved state is missing or invalid.")
-                    if expert in sources:
-                        source = sources[expert]
-                        for path, expected_hash in source["files"].items():
-                            if digest_file(Path(source["path"]) / path) != expected_hash:
-                                raise ValueError("A paired expert's saved state changed after it was recorded.")
-                entry.update(valid=True, sources=sources, counts=counts)
-                if old and old.get("sources") != sources:
+                if any(
+                    count and sources.get(expert, {}).get("optimizer_step") != count for expert, count in counts.items()
+                ):
+                    continue
+                if any(
+                    not Path(source["path"]).is_dir() or not Path(source["checkpoint"]["path"]).is_file()
+                    for source in sources.values()
+                ):
+                    continue
+                for source in sources.values():
+                    for path, expected_hash in source["files"].items():
+                        if digest_file(Path(source["path"]) / path) != expected_hash:
+                            raise ValueError("A paired expert's saved state changed after it was recorded.")
+                if old.get("sources") and old["sources"] != sources:
                     raise ValueError("Paired saved state changed after it was recorded.")
+                entry.update(valid=True, sources=sources, counts=counts)
             except (OSError, ValueError) as error:
+                if not directory.exists() or not checkpoint.exists():
+                    continue
+                if old.get("sources"):
+                    entry["sources"] = old["sources"]
                 entry.update(valid=False, error=str(error))
             results.append(entry)
-    found = {entry["id"] for entry in results}
-    results.extend(
-        {**entry, "valid": False, "error": "Paired saved state is missing or moved."}
-        for identity, entry in previous.items()
-        if identity not in found
-    )
     return results
 
 

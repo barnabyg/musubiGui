@@ -26,6 +26,9 @@ in segments lists samples from its segments in step order. The output path under
 
 The inventory survives restart and keeps previously observed missing files. It refreshes
 as the Run or its stages change, preserving the selected output and playback.
+You can delete older step-numbered LoRAs in File Explorer after reviewing their previews.
+They stay marked as missing in the inventory without raising an error when you stop the Run.
+For alternating Wan, keep the latest checkpoint for each expert for sampling and resume.
 Output warnings such as incomplete Wan pairs appear in Overview. Sample-specific
 errors appear when you select the sample. H3 video samples without a decodable audio
 stream appear as incomplete joint audio/video output.

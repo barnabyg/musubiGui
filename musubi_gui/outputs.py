@@ -78,6 +78,15 @@ def output_id(run_id: str, relative: str) -> str:
     return hashlib.sha256((run_id + "\0" + relative).encode()).hexdigest()[:32]
 
 
+def mark_missing(entry: dict[str, Any]) -> None:
+    # Users routinely discard interval LoRAs after reviewing previews. Keep their index history.
+    interval = re.search(r"-step\d+\.safetensors$", entry["path"], re.IGNORECASE)
+    entry.update(
+        status="missing",
+        error=None if interval else "Output is missing or moved. Restore its original location and refresh.",
+    )
+
+
 def supported_output(relative: Path) -> bool:
     if relative.is_absolute() or not relative.parts or {"..", ".retention"}.intersection(relative.parts):
         return False
@@ -216,10 +225,7 @@ class OutputBrowser:
                 try:
                     file = self._file(run, entry["path"])
                     if not file.is_file():
-                        entry.update(
-                            status="missing",
-                            error="Output is missing or moved. Restore its original location and refresh.",
-                        )
+                        mark_missing(entry)
                         continue
                     stat = file.stat()
                     stamp = f"{stat.st_mtime_ns}:{stat.st_size}"
@@ -292,10 +298,7 @@ class OutputBrowser:
                 except PermissionError:
                     entry.update(status="unreadable", error="Output is unreadable. Restore permissions and refresh.")
                 except FileNotFoundError:
-                    entry.update(
-                        status="missing",
-                        error="Output disappeared during inspection. Refresh after its producer finishes.",
-                    )
+                    mark_missing(entry)
                 except (ValueError, OSError, TypeError, KeyError) as error:
                     entry.update(status="incomplete", error=redact(str(error)))
                 except Exception as error:

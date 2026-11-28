@@ -120,14 +120,8 @@ def discover_states(run: dict[str, Any]) -> list[dict[str, Any]]:
     for directory in sorted((RunPaths.from_record(run).state).glob("*-state")):
         if directory.is_dir():
             state_id = hashlib.sha256(directory.name.encode()).hexdigest()[:24]
-            states.append(inspect_state(run, directory, previous.get(state_id)))
-    for state_id, state in previous.items():
-        if not any(entry["id"] == state_id for entry in states):
-            states.append(
-                {
-                    **state,
-                    "valid": False,
-                    "error": "Saved state directory is missing or moved. No source files were deleted.",
-                }
-            )
+            known = previous.get(state_id)
+            state = inspect_state(run, directory, known if known and known.get("files") else None)
+            if directory.is_dir():
+                states.append(state)
     return states

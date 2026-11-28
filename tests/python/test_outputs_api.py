@@ -132,6 +132,27 @@ def test_downloaded_checkpoints_are_named_after_the_job_and_files_stay_unchanged
     assert outputs["wan-abc.safetensors"]["path"] == "wan-abc.safetensors"
 
 
+def test_stopping_after_pruning_indexed_step_checkpoints_keeps_remaining_outputs(tmp_path: Path) -> None:
+    client, service = output_client(tmp_path)
+    run = submit_run(service, tmp_path, "pruned")
+    run_id = str(run["id"])
+    service.store.update(run_id, lambda record: record.update(status="training"))
+    folder = tmp_path / "output" / "pruned"
+    discarded = folder / "wan-low-step00000100.safetensors"
+    kept = folder / "wan-low-step00000400.safetensors"
+    checkpoint(discarded)
+    checkpoint(kept)
+    route = f"/api/runs/{run_id}/outputs"
+    assert all(item["status"] == "available" for item in client.get(route).json()["outputs"])
+    discarded.unlink()
+    service.store.update(run_id, lambda record: record.update(status="stopped"))
+    restarted, _ = output_client(tmp_path)
+    result = restarted.get(route).json()
+    assert not result["warnings"]
+    assert not [item["error"] for item in result["outputs"] if item.get("error")]
+    assert any(item["name"] == kept.name and item["status"] == "available" for item in result["outputs"])
+
+
 @pytest.mark.parametrize(
     ("name", "expected"),
     [

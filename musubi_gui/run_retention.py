@@ -1,6 +1,8 @@
 """Applying each Run's frozen checkpoint retention policy, inline or coalesced on a background thread."""
 
+import stat
 import threading
+from itertools import chain
 from typing import Any
 
 from musubi_gui.checkpoint_retention import (
@@ -124,17 +126,14 @@ class RetentionScheduler:
         stamp = []
         for run in runs:
             paths = RunPaths.from_record(run)
-            stamp += [
-                (str(path), path.stat().st_mtime_ns, path.stat().st_size)
-                for path in paths.directory.glob("*.safetensors")
-                if path.is_file()
-            ]
-            stamp += [
-                (str(path), path.stat().st_mtime_ns, path.stat().st_size)
-                for folder in paths.state.glob("*-state")
-                for path in folder.rglob("*")
-                if path.is_file()
-            ]
+            state_files = (path for folder in paths.state.glob("*-state") for path in folder.rglob("*"))
+            for path in chain(paths.directory.glob("*.safetensors"), state_files):
+                try:
+                    info = path.stat()
+                except FileNotFoundError:
+                    continue
+                if stat.S_ISREG(info.st_mode):
+                    stamp.append((str(path), info.st_mtime_ns, info.st_size))
         return tuple(sorted(stamp))
 
     def _failed(self, run_id: str, error: BaseException) -> None:

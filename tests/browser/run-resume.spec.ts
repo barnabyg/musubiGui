@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { readdir } from 'node:fs/promises';
+import { readdir, rm, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { exists, runResume, runWorkspace, type RunRecord } from './runHarness';
 
@@ -191,11 +191,24 @@ test('a stopped Run resumes saved optimizer state through the UI after a backend
                 exists(path.join(stateFolder, name, 'scheduler.bin')),
               ),
           );
-          return complete.filter(Boolean).length >= 2;
+          return complete.filter(Boolean).length >= 3;
         },
         { timeout: 240_000 },
       )
       .toBeTruthy();
+    const outputsUrl = `${app.url}/api/runs/${original.id}/outputs`;
+    const outputs = (await (await page.request.get(outputsUrl)).json()) as {
+      outputs: { name: string; status: string }[];
+    };
+    const discarded = outputs.outputs.find((item) =>
+      item.name.endsWith('-step00000001.safetensors'),
+    )!;
+    expect(discarded.status).toBe('available');
+    await unlink(path.join(original.directory, discarded.name));
+    const stateName = discarded.name.replace('.safetensors', '-state');
+    await rm(path.join(original.directory, 'state', stateName), {
+      recursive: true,
+    });
     await page.getByRole('button', { name: 'Stop now', exact: true }).click();
     // Stop now says what it loses; Save and stop would keep it.
     await expect(page.getByRole('dialog')).toContainText(
@@ -211,6 +224,17 @@ test('a stopped Run resumes saved optimizer state through the UI after a backend
     await app.crash();
     await app.start();
     await page.reload();
+    const rescanned = await (await page.request.get(outputsUrl)).json();
+    expect(rescanned.outputs).toContainEqual(
+      expect.objectContaining({
+        name: discarded.name,
+        status: 'missing',
+        error: null,
+      }),
+    );
+    await expect(page.getByText(discarded.name, { exact: false })).toHaveCount(
+      0,
+    );
     const resume = runResume(page);
     await expect(
       page.getByRole('button', { name: 'Resume', exact: true }),
@@ -218,18 +242,21 @@ test('a stopped Run resumes saved optimizer state through the UI after a backend
     await resume.getByRole('button', { name: 'Resume', exact: true }).click();
     await resume.getByText('Choose an earlier save').click();
     const picker = resume.getByLabel('Saved state');
-    const early = picker.getByRole('option', { name: /^Optimizer step 1 ·/ });
+    await expect(
+      picker.getByRole('option', { name: /^Optimizer step 1 ·/ }),
+    ).toHaveCount(0);
+    const early = picker.getByRole('option', { name: /^Optimizer step 2 ·/ });
     await picker.selectOption((await early.getAttribute('value'))!);
     const review = resume.getByRole('button', { name: 'Review resume' });
     const target = resume.getByLabel('Train until step');
-    await target.fill('1');
-    await expect(review).toBeDisabled();
-    await expect(resume).toContainText('Choose a whole-number step after 1');
     await target.fill('2');
+    await expect(review).toBeDisabled();
+    await expect(resume).toContainText('Choose a whole-number step after 2');
+    await target.fill('3');
     await review.click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText(
-      'Training continues from saved step 1 until step 2',
+      'Training continues from saved step 2 until step 3',
     );
     await expect(dialog).toContainText('The data order restarts.');
     await dialog
@@ -239,7 +266,7 @@ test('a stopped Run resumes saved optimizer state through the UI after a backend
       page.getByText('State: Completed', { exact: true }),
     ).toBeVisible({ timeout: 240_000 });
     // Progress continues the original numbering up to the chosen total.
-    await expect(page.getByText('Step 2/2', { exact: true })).toBeVisible();
+    await expect(page.getByText('Step 3/3', { exact: true })).toBeVisible();
     const records = await app.records();
     const segment = records.find((run) => run.id !== original.id)!;
     const detail = await (
@@ -247,17 +274,17 @@ test('a stopped Run resumes saved optimizer state through the UI after a backend
     ).json();
     expect(detail.resume_of).toBe(original.id);
     expect(detail.segment).toMatchObject({
-      target_steps: 2,
-      step_offset: 1,
+      target_steps: 3,
+      step_offset: 2,
       additional_steps: 1,
     });
     const segmentCheckpoints = await readdir(detail.directory);
-    // The segment's interval save at global step 2 repeated its final save and was removed.
+    // The interval save repeated the final save at step 3.
     expect(detail.removed_duplicates).toEqual(
-      expect.arrayContaining([expect.stringMatching(/-step00000002-state$/)]),
+      expect.arrayContaining([expect.stringMatching(/-step00000003-state$/)]),
     );
     expect(
-      segmentCheckpoints.filter((name) => name.includes('-step00000001')),
+      segmentCheckpoints.filter((name) => name.includes('-step00000002')),
     ).toEqual([]);
     const states = await (
       await fetch(`${app.url}/api/runs/${segment.id}/states`)
@@ -265,7 +292,7 @@ test('a stopped Run resumes saved optimizer state through the UI after a backend
     expect(
       states.some(
         (state: { valid: boolean; optimizer_step: number }) =>
-          state.valid && state.optimizer_step > 1,
+          state.valid && state.optimizer_step === 3,
       ),
     ).toBeTruthy();
     await app.crash();
