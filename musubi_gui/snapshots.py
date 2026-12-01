@@ -39,8 +39,15 @@ def digest(value: object) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
-def model_identity(path: str) -> dict[str, Any]:
+def model_identity(path: str | Path) -> dict[str, Any]:
+    """A component file's size, time and header, or the same for every file in a model folder."""
     file = Path(path)
+    if file.is_dir():
+        files = sorted(child for child in file.rglob("*") if child.is_file())
+        return {
+            "path": str(file.resolve()),
+            "files": {child.relative_to(file).as_posix(): model_identity(child) | {"path": None} for child in files},
+        }
     stat = file.stat()
     return {
         "path": str(file.resolve()),

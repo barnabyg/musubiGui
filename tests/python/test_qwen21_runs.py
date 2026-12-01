@@ -129,3 +129,25 @@ def test_qwen21_run_trains_and_writes_an_image_sample(tmp_path: Path) -> None:
         assert completed["samples"][0]["status"] == "playable"
     finally:
         service.close()
+
+
+def test_qwen_shift_passes_its_sigmoid_scale(tmp_path: Path) -> None:
+    train = stage_args(qwen21_job(sigmoid_scale=1.5), tmp_path)["train"]
+    assert value(train, "--timestep_sampling") == "qwen_shift"
+    assert value(train, "--sigmoid_scale") == "1.5"
+
+
+def test_a_model_folder_identity_changes_when_a_file_inside_is_replaced(tmp_path: Path) -> None:
+    from musubi_gui.snapshots import model_identity
+
+    folder = tmp_path / "vae"
+    folder.mkdir()
+    (folder / "config.json").write_text("{}", encoding="utf-8")
+    weights = folder / "diffusion_pytorch_model.safetensors"
+    header = json.dumps({"a": {"dtype": "BF16", "shape": [1], "data_offsets": [0, 2]}}).encode()
+    weights.write_bytes(len(header).to_bytes(8, "little") + header + bytes(2))
+    before = model_identity(folder)
+    assert model_identity(folder) == before
+    header = json.dumps({"b": {"dtype": "BF16", "shape": [2], "data_offsets": [0, 4]}}).encode()
+    weights.write_bytes(len(header).to_bytes(8, "little") + header + bytes(4))
+    assert model_identity(folder) != before
