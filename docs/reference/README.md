@@ -11,6 +11,7 @@ training code; install or update it through Settings first. Ordinary verificatio
 ```powershell
 .venv\Scripts\python.exe -m musubi_gui.reference wan
 .venv\Scripts\python.exe -m musubi_gui.reference h3
+.venv\Scripts\python.exe -m musubi_gui.reference qwen21
 ```
 
 Each command prepares an original synthetic moving-square fixture, writes dataset TOML,
@@ -18,7 +19,9 @@ executes latent caching → text caching → two LoRA training steps → sample 
 then decodes the sample. H3 adds a same-stem PCM sine-tone sidecar and requires 100%
 real-audio supervision in the latent-cache summary and decodable generated audio.
 The synthetic fixture media/captions contain no downloaded/private media and measure
-execution rather than model quality.
+execution rather than model quality. Qwen-Image 2.1 uses two synthetic 512×512 images
+instead of the clip, writes a PNG sample, and lays out the processor from the model download's
+`processor` folder so its stages run with Hugging Face access off; see [its guide](qwen21.md).
 
 Prerequisites: the [target hardware](../../README.md#target-hardware), Git, the managed
 Python environment with the supported upstream's dependencies, and the components listed in the
@@ -26,6 +29,8 @@ family guides.
 Recipes pin upstream revision `37382f2018e62b67b719e740307af940fffaa0c9`.
 The runner rejects other revisions. Settings updates the managed checkout to this pin.
 This pin is a tested integration candidate, not a promise of upstream release stability.
+It is on upstream's `dev` branch, for Qwen-Image 2.1; Wan and H3 were re-qualified on it,
+including stop and resume ([evidence](evidence/pin-37382f2-requalification.json)).
 
 Use `--settings C:\absolute\settings.json` for separate model and storage settings (checkout/Python fields are ignored), in the shape of
 [this example from the target PC](settings.example.json), `--plan-only` to
