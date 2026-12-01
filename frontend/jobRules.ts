@@ -1,6 +1,12 @@
 // The simple rules, checked while typing. The backend stays the authority: Review repeats them
 // along with everything that needs the disk, and these only have to agree with it.
-type Family = 'wan' | 'h3';
+import {
+  type Family,
+  familyComponents,
+  geometryStep as geometry,
+  maxBlocksToSwap as maxBlocks,
+} from './families';
+
 export type RuleConfig = Record<string, unknown> & {
   width: number;
   height: number;
@@ -17,8 +23,6 @@ export type RuleConfig = Record<string, unknown> & {
   sample_frames?: number | null;
 };
 
-const geometry = { wan: 16, h3: 32 };
-const maxBlocks = { wan: 38, h3: 48 };
 const positive = [
   'repeats',
   'rank',
@@ -49,8 +53,10 @@ export function fieldProblems(
   if (family === 'h3' && config.timestep_sampling !== 'uniform')
     problems.timestep_sampling = 'The pinned H3 trainer supports Uniform only.';
   if (
-    family === 'wan' &&
-    ['shift', 'sigmoid'].includes(String(config.timestep_sampling))
+    family !== 'h3' &&
+    ['shift', 'sigmoid', 'qwen_shift'].includes(
+      String(config.timestep_sampling),
+    )
   ) {
     const scale = config.sigmoid_scale as number;
     if (!Number.isFinite(scale) || scale < 0.001 || scale > 1000)
@@ -83,18 +89,25 @@ export function fieldProblems(
       (!Number.isInteger(frames) ||
         (family === 'wan'
           ? frames < 1 || (frames - 1) % 4
-          : frames < 124 || frames > 345 || (frames - 5) % 17))
+          : family === 'qwen21'
+            ? frames !== 1
+            : frames < 124 || frames > 345 || (frames - 5) % 17))
     )
       problems.sample_frames =
         family === 'wan'
           ? 'Choose a duration giving 4*n+1 frames at 16 fps, or an image sample.'
-          : 'Choose 124–345 frames in steps of 17 at 24 fps (about 5.167–14.375 seconds).';
+          : family === 'qwen21'
+            ? 'Qwen-Image 2.1 samples are single images.'
+            : 'Choose 124–345 frames in steps of 17 at 24 fps (about 5.167–14.375 seconds).';
   }
   const step = geometry[family];
   for (const key of ['width', 'height'] as const)
     if (config[key] < 64 || config[key] % step)
       problems[key] = `Enter at least 64, in multiples of ${step}.`;
-  if (needsFrames && family === 'wan') {
+  if (family === 'qwen21') {
+    if (config.frames !== 1)
+      problems.frames = 'Qwen-Image 2.1 trains on single images.';
+  } else if (needsFrames && family === 'wan') {
     if (config.frames < 1 || (config.frames - 1) % 4)
       problems.frames = 'Wan needs 4*n+1 frames, such as 33.';
   } else if (
@@ -198,8 +211,9 @@ const errorFields: [RegExp, string][] = [
   [/^Sampling:/, 'sample_prompt'],
 ];
 
-const component =
-  /\b(wan_low|wan_high|wan_vae|wan_t5|h3_dit|h3_video_vae|h3_audio_vae|h3_text)\b/;
+const component = new RegExp(
+  `\\b(${Object.values(familyComponents).flat().join('|')})\\b`,
+);
 
 export function componentError(message: string) {
   return component.exec(message)?.[1];

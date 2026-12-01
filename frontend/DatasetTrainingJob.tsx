@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { apiClient } from './api';
+import { familyNames } from './families';
 import type { Dataset, DatasetItem } from './Datasets';
 import type { Job, JobConfig } from './jobTypes';
 
@@ -80,7 +81,7 @@ export function DatasetTrainingJob({
       }
       if (window.location.hash !== origin) return;
       const taken = new Set([...jobs, ...archived].map((job) => job.name));
-      const base = `${current.name.slice(0, 175)} · ${family === 'wan' ? 'Wan' : 'H3'}`;
+      const base = `${current.name.slice(0, 175)} · ${familyNames[family]}`;
       let name = base;
       for (let number = 2; taken.has(name); number += 1)
         name = `${base} ${number}`;
@@ -124,6 +125,18 @@ export function DatasetTrainingJob({
         >
           Create H3 job
         </button>
+        {dataset.counts.videos === 0 && dataset.counts.images > 0 && (
+          <>
+            {' '}
+            <button
+              disabled={busy || creating || !!reason}
+              aria-describedby={reason ? reasonId : undefined}
+              onClick={() => void create('qwen21')}
+            >
+              Create Qwen-Image 2.1 job
+            </button>
+          </>
+        )}
         {creating && <p role="status">Saving captions and creating draft…</p>}
         {error && <p role="alert">{error}</p>}
       </div>

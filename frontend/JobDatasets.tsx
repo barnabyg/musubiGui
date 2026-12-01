@@ -3,6 +3,7 @@ import { focusField, type JobFields } from './jobFields';
 import { datasetField, fieldId } from './jobRules';
 import type { DatasetOption, Job } from './jobTypes';
 import { contentsLabel } from './labels';
+import { familyNames, imageOnlyFamily } from './families';
 
 // The job's datasets, in the order their sections train. Exclusions stay on each dataset,
 // because every job using that dataset shares them.
@@ -21,8 +22,12 @@ export function JobDatasets({
 }) {
   const [adding, setAdding] = useState('');
   const { problemProps, problemText } = fields;
+  // An image-only model offers only datasets that hold images and no videos.
   const available = datasets.filter(
-    (dataset) => !job.datasets.some((entry) => entry.dataset_id === dataset.id),
+    (dataset) =>
+      !job.datasets.some((entry) => entry.dataset_id === dataset.id) &&
+      (!imageOnlyFamily(job.family) ||
+        (dataset.counts.videos === 0 && dataset.counts.images > 0)),
   );
   // A dataset added to the list in another row can't still be the pending choice.
   const chosen = available.some((dataset) => dataset.id === adding)
@@ -115,9 +120,11 @@ export function JobDatasets({
         </ol>
       )}
       <p className="hint">
-        Add image datasets, video datasets, or both. Blank repeats use the job's{' '}
-        {job.config.repeats}. Each dataset trains as its own section, and images
-        and videos stay separate.
+        {imageOnlyFamily(job.family)
+          ? `${familyNames[job.family]} trains on images only, so only image datasets are offered.`
+          : 'Add image datasets, video datasets, or both.'}{' '}
+        Blank repeats use the job's {job.config.repeats}. Each dataset trains as
+        its own section, and images and videos stay separate.
       </p>
       {job.datasets.length > 0 && (
         <button

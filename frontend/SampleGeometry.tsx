@@ -97,7 +97,7 @@ export function SampleGeometry({
           Image sample (one frame)
         </label>
       )}
-      {(job.family !== 'wan' || frames !== 1) && (
+      {job.family !== 'qwen21' && (job.family !== 'wan' || frames !== 1) && (
         <div className="field number-field">
           <label htmlFor={fieldId('sample_frames')}>
             Sample duration (seconds)
@@ -135,16 +135,18 @@ export function SampleGeometry({
           </small>
         </div>
       )}
-      <button
-        type="button"
-        disabled={busy || job.config.sample_frames == null}
-        onClick={() => {
-          setDurationDraft(undefined);
-          config('sample_frames', null);
-        }}
-      >
-        Use training frame count
-      </button>
+      {job.family !== 'qwen21' && (
+        <button
+          type="button"
+          disabled={busy || job.config.sample_frames == null}
+          onClick={() => {
+            setDurationDraft(undefined);
+            config('sample_frames', null);
+          }}
+        >
+          Use training frame count
+        </button>
+      )}
       <p aria-live="polite">
         Effective sample and preview resolution: {width} × {height} · {frames}{' '}
         frames ·{' '}

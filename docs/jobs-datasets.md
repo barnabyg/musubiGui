@@ -133,6 +133,21 @@ training on images. Turning both sampling and previews off removes that unused
 length requirement. Images never need supervised audio. H3 image training keeps
 its experimental warning described under [H3 images](#h3-images).
 
+## Qwen-Image 2.1 jobs
+
+Qwen-Image 2.1 trains on still images only. **Add a dataset** offers only datasets
+that hold images and no videos, and Review rejects a listed dataset that includes
+videos, naming it. Training and sample sizes, including per-dataset resolutions, use
+multiples of 32, and samples are single PNG images. Frames, frame extraction and
+audio settings do not apply and are hidden.
+
+Choose the model folders from a download of
+[Qwen/Qwen-Image-2.1](https://huggingface.co/Qwen/Qwen-Image-2.1) in Settings: its
+`transformer`, `vae` and `text_encoder` folders. A single BF16 safetensors file also
+works for the DiT and VAE. GGUF, NVFP4 and FP8 files without quantization metadata are
+rejected. Upstream marks the architecture experimental; editing with control images is
+not supported yet.
+
 Review lists each image/video section, item count, repeats and share of training.
 Set an image dataset's repeats to 2 to double its samples per epoch without
 duplicating source files. Preparation freezes captions and media into the Run

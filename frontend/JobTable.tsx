@@ -1,3 +1,4 @@
+import { type Family, familyNames } from './families';
 import { useState } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { runStatus } from './runStatus';
@@ -12,7 +13,7 @@ export type JobSummary = {
 type Row = {
   id: string;
   name: string;
-  family: 'wan' | 'h3';
+  family: Family;
   revision: number;
   datasets: { dataset_id: string }[];
 };
@@ -126,7 +127,7 @@ export function JobTable<T extends Row>({
                     {job.name}
                   </button>
                 </th>
-                <td>{job.family === 'wan' ? 'Wan' : 'H3'}</td>
+                <td>{familyNames[job.family]}</td>
                 <td>{dataset(job) || 'None selected'}</td>
                 <td>r{job.revision}</td>
                 <td>
