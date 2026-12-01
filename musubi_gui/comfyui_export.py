@@ -21,6 +21,8 @@ def comfyui_path(directory: Path, checkpoint: Path) -> Path:
 
 def convert(settings: Settings, source: Path, destination: Path) -> None:
     """Write the converted copy atomically; the original LoRA is never changed."""
+    # The script runs from the checkout, so relative paths would resolve against it.
+    source, destination = source.resolve(), destination.resolve()
     destination.parent.mkdir(parents=True, exist_ok=True)
     pending = destination.with_name(f".pending-{destination.name}")
     pending.unlink(missing_ok=True)
