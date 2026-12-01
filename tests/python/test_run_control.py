@@ -22,7 +22,7 @@ from musubi_gui.trainer_control import HANDLED_FILE, REQUEST_FILE, write_json
 
 
 def job_with(tmp_path: Path, family: str = "wan", **config: Any) -> tuple[Path, str]:
-    fixture = acceptance_workspace(tmp_path)
+    fixture = acceptance_workspace(tmp_path, qwen21=family == "qwen21")
     root = Path(fixture["state"])
     jobs = JobStore(root)
     job = jobs.get(next(item["id"] for item in fixture["jobs"] if item["family"] == family))
@@ -59,7 +59,7 @@ def no_request_files(run: dict[str, Any]) -> bool:
     return not any((Path(run["directory"]) / "logs" / name).exists() for name in (REQUEST_FILE, HANDLED_FILE))
 
 
-@pytest.mark.parametrize("family", ["wan", "h3"])
+@pytest.mark.parametrize("family", ["wan", "h3", "qwen21"])
 def test_save_and_stop_leaves_a_restorable_state_at_the_stop_step(tmp_path: Path, family: str) -> None:
     # The Job keeps no state and no interval save falls before the stop; Save and stop still saves its state.
     root, job_id = job_with(tmp_path, family, steps=20, save_every=20, save_state=False, sample_enabled=True)

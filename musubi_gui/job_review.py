@@ -10,11 +10,13 @@ from fastapi import HTTPException
 
 from musubi_gui.diagnostics import upstream_revision
 from musubi_gui.disk_estimate import check_volumes, estimate_disk, free_space_reader
+from musubi_gui.families import COMPONENTS, GEOMETRY_MULTIPLE
 from musubi_gui.h3 import validate_h3
 from musubi_gui.job_models import Job
 from musubi_gui.job_review_datasets import ReviewMessages, add_duplicate_warnings, plan_job_windows, review_items
 from musubi_gui.job_stages import build_stages, effective_settings
 from musubi_gui.job_validation import configuration_errors
+from musubi_gui.qwen21 import validate_qwen21
 from musubi_gui.recipe import UPSTREAM, Stage
 from musubi_gui.redaction import redact
 from musubi_gui.run_paths import job_folder
@@ -34,6 +36,7 @@ H3_IMAGE_WARNINGS = (
     "H3 images: upstream advises stating the absence of sound in each image's caption, such as a sound: field describing "
     "a silent still. Captions belong to the dataset, so editing them affects every other model using it. This application doesn't change them.",
 )
+VALIDATORS = {"wan": validate_wan, "h3": validate_h3, "qwen21": validate_qwen21}
 # Above this share one section can swamp the others without notice, such as 200 images beside 10 clips.
 BALANCE_WARNING_SHARE = 0.8
 
@@ -116,17 +119,12 @@ def review_job(root: Path, job: Job, settings: Settings, *, fixture_mode: bool =
             marker = Path(settings.checkout) / ".musubi-gui-fixture.json"
             if json.loads(marker.read_text(encoding="utf-8")) != {"version": 1, "kind": "synthetic-worker"}:
                 errors.append("Fixture marker is not the expected synthetic-worker format.")
-            component_names = (
-                ["wan_low", "wan_high", "wan_vae", "wan_t5"]
-                if job.family == "wan"
-                else ["h3_dit", "h3_video_vae", "h3_audio_vae", "h3_text"]
-            )
-            for name in component_names:
+            for name in COMPONENTS[job.family]:
                 if not settings.models.get(name) or not Path(settings.models[name]).is_file():
                     errors.append(f"Fixture component missing: {name}.")
             warnings.insert(0, "SYNTHETIC FIXTURE: these subprocesses do not establish GPU/model support.")
         else:
-            errors.extend(validate_wan(settings) if job.family == "wan" else validate_h3(settings))
+            errors.extend(VALIDATORS[job.family](settings))
     except (ValueError, OSError, KeyError, TypeError) as error:
         errors.append(f"Model paths/format: {error}")
     model_provenance: dict[str, dict[str, str]] = {}
@@ -175,7 +173,7 @@ def review_job(root: Path, job: Job, settings: Settings, *, fixture_mode: bool =
                 continue
             datasets.append(dataset)
             if entry.resolution is not None:
-                multiple = 16 if job.family == "wan" else 32
+                multiple = GEOMETRY_MULTIPLE[job.family]
                 for dimension, dimension_value in zip(("width", "height"), entry.resolution, strict=True):
                     if dimension_value < 64 or dimension_value % multiple:
                         errors.add(

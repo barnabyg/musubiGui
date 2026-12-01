@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from musubi_gui.acceptance_worker import tensor
+from musubi_gui.families import COMPONENTS, FAMILIES
 from musubi_gui.settings import Settings, atomic_json, managed_settings, save_settings, validate_paths
 
 
@@ -78,15 +79,20 @@ def synthetic_checkout(root: Path, sample: Path) -> dict[str, str]:
     checkout.mkdir()
     atomic_json(checkout / ".musubi-gui-fixture.json", {"version": 1, "kind": "synthetic-worker"})
     package_root = str(Path(__file__).resolve().parent.parent)
-    for family, prefix in [("wan", "wan"), ("h3", "minimax_h3")]:
+    for prefix, generate, architecture in [
+        ("wan", "generate_video", None),
+        ("minimax_h3", "generate_video", None),
+        ("qwen_image_21", "generate_image", "qi21"),
+    ]:
         for suffix, stage in [
             ("cache_latents", "latent_cache"),
             ("cache_text_encoder_outputs", "text_cache"),
             ("train_network", "train"),
-            ("generate_video", "generate"),
+            (generate, "generate"),
         ]:
             (checkout / f"{prefix}_{suffix}.py").write_text(
-                f"import sys\nsys.path.insert(0, {package_root!r})\nfrom musubi_gui.acceptance_worker import main\nmain({stage!r})\n",
+                f"import sys\nsys.path.insert(0, {package_root!r})\nfrom musubi_gui.acceptance_worker import main\n"
+                f"main({stage!r}, architecture={architecture!r})\n",
                 encoding="utf-8",
             )
     accelerate = checkout / "accelerate" / "commands"
@@ -129,7 +135,7 @@ def synthetic_checkout(root: Path, sample: Path) -> dict[str, str]:
     ]:
         subprocess.run([git, *arguments], check=True, capture_output=True, text=True)  # nosec B603
     components = {}
-    for name in ["wan_low", "wan_high", "wan_vae", "wan_t5", "h3_dit", "h3_text", "h3_video_vae", "h3_audio_vae"]:
+    for name in [name for family in FAMILIES for name in COMPONENTS[family]]:
         file = models / f"{name}.safetensors"
         tensor(file)
         components[name] = str(file)
@@ -145,6 +151,7 @@ def prepare(
     wan_paired: bool = False,
     preview_images: bool = False,
     dataset_media: bool = False,
+    qwen21: bool = False,
 ) -> dict[str, Any]:
     workspace = workspace.resolve()
     if workspace.exists():
@@ -208,6 +215,16 @@ def prepare(
                     (folder / f"image{index:02d}.txt").write_text(
                         "A red square on a blue background. No sound.", encoding="utf-8"
                     )
+        if qwen21:
+            from PIL import Image, ImageDraw
+
+            folder = datasets / "qwen21-images"
+            folder.mkdir()
+            for index in range(2):
+                image = Image.new("RGB", (512, 512), "blue")
+                ImageDraw.Draw(image).rectangle((index * 40, 160, index * 40 + 96, 256), fill="red")
+                image.save(folder / f"image{index:02d}.png")
+                (folder / f"image{index:02d}.txt").write_text("A red square on a blue background.", encoding="utf-8")
         sample = workspace / "sample.mp4"
         synthetic_video(sample, 124, audio=True)
         if mode == "fixture":
@@ -239,8 +256,11 @@ def prepare(
                 else None
             )
             registered[family] = dataset, images
+        qwen21_dataset = store.register("QWEN21 images", str(datasets / "qwen21-images")) if qwen21 else None
         library = store.register("Mixed media and invalid item", str(workspace / "library" / "media 资料"))
         scans = {item["id"] for pair in registered.values() for item in pair if item}
+        if qwen21_dataset:
+            scans.add(qwen21_dataset["id"])
         if scan_library:
             scans.add(library["id"])
         # A scan probes each item in its own subprocess, so scanning the datasets at once roughly halves preparation.
@@ -285,6 +305,19 @@ def prepare(
                     manifest["jobs"].append(
                         {"id": job.id, "name": job.name, "family": family, "dataset_id": images["id"]}
                     )
+        if qwen21_dataset:
+            for number in [1, 2]:
+                job = jobs.create(
+                    JobDraft(
+                        name=f"QWEN21 acceptance {number}",
+                        family="qwen21",
+                        datasets=[JobDataset(dataset_id=qwen21_dataset["id"])],
+                        config=smoke_config("qwen21").model_copy(update={"save_state": True}),
+                    )
+                )
+                manifest["jobs"].append(
+                    {"id": job.id, "name": job.name, "family": "qwen21", "dataset_id": qwen21_dataset["id"]}
+                )
         manifest["library_dataset"] = library["id"]
         manifest["status"] = "ready"
     except Exception:
@@ -312,6 +345,7 @@ def main() -> None:
     parser.add_argument(
         "--dataset-media", action="store_true", help="Add image-only and image-plus-video jobs for both families."
     )
+    parser.add_argument("--qwen21", action="store_true", help="Add a Qwen-Image 2.1 image dataset and two smoke jobs.")
     parser.add_argument(
         "--preview-images",
         action="store_true",
@@ -329,6 +363,7 @@ def main() -> None:
             wan_paired=args.wan_paired,
             preview_images=args.preview_images,
             dataset_media=args.dataset_media,
+            qwen21=args.qwen21,
         )
     except (ValueError, OSError, subprocess.SubprocessError) as error:
         print(f"Acceptance preparation failed: {error}")

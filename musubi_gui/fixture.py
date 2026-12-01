@@ -14,6 +14,17 @@ def prepare(root: Path, family: str) -> None:
     import numpy as np  # type: ignore[import-not-found]
 
     root.mkdir(parents=True, exist_ok=True)
+    caption = "A red square moves across a blue background."
+    if family == "qwen21":
+        from PIL import Image
+
+        for index in range(2):
+            image = np.zeros((512, 512, 3), dtype=np.uint8)
+            image[:, :] = [24, 62, 125]
+            image[192:320, 96 + 192 * index : 224 + 192 * index] = [220, 52, 60]
+            Image.fromarray(image).save(root / f"square{index}.png")
+            (root / f"square{index}.txt").write_text(caption, encoding="utf-8")
+        return
     frames, fps = (17, 16) if family == "wan" else (124, 24)
     container: Any = av.open(str(root / "cube.mp4"), "w")
     stream = container.add_stream("mpeg4", rate=fps)
@@ -29,7 +40,6 @@ def prepare(root: Path, family: str) -> None:
     for packet in stream.encode():
         container.mux(packet)
     container.close()
-    caption = "A red square moves across a blue background."
     if family == "h3":
         caption += " A steady sine tone plays."
         with wave.open(str(root / "cube.wav"), "wb") as audio:
@@ -57,7 +67,7 @@ def inspect(path: Path) -> dict[str, int]:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("family", choices=["wan", "h3", "inspect"])
+    parser.add_argument("family", choices=["wan", "h3", "qwen21", "inspect"])
     parser.add_argument("path", type=Path)
     args = parser.parse_args()
     if args.family == "inspect":

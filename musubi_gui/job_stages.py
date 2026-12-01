@@ -4,6 +4,7 @@ from pathlib import Path
 
 from musubi_gui.h3 import add_image_flags, h3_stages
 from musubi_gui.job_models import Job
+from musubi_gui.qwen21 import qwen21_stages
 from musubi_gui.recipe import Stage
 from musubi_gui.run_paths import RunPaths, job_folder
 from musubi_gui.sampling import sample_geometry
@@ -14,6 +15,9 @@ from musubi_gui.wan_pair import PAIRED_RECIPE
 
 def effective_settings(job: Job, settings: Settings) -> Settings:
     return settings.model_copy(update={"models": {**settings.models, **job.config.components}})
+
+
+RECIPE_STAGES = {"wan": wan_stages, "h3": h3_stages, "qwen21": qwen21_stages}
 
 
 def _set_argument(args: list[str], flag: str, value: str) -> None:
@@ -51,7 +55,7 @@ def stage_templates(job: Job, settings: Settings, run: Path, cache: Path, kinds:
     settings = effective_settings(job, settings)
     config = job.config
     output_name = f"{job_folder(job.name)}-r{job.revision}"
-    recipe_stages = wan_stages if job.family == "wan" else h3_stages
+    recipe_stages = RECIPE_STAGES[job.family]
     sample_width, sample_height, sample_frames = sample_geometry(config)
     stages = [stage for stage in recipe_stages(settings, run, cache) if stage.name != "fixture"]
     if job.family == "h3":
@@ -75,7 +79,10 @@ def stage_templates(job: Job, settings: Settings, run: Path, cache: Path, kinds:
                 ("--output_name", output_name),
             ]:
                 _set_argument(args, flag, str(value))
-            if job.family == "wan":
+            if job.family == "qwen21" and not config.fp8_scaled:
+                for flag in ("--fp8_base", "--fp8_scaled"):
+                    args.remove(flag)
+            if job.family in {"wan", "qwen21"}:
                 _set_argument(args, "--timestep_sampling", config.timestep_sampling)
                 if config.timestep_sampling in {"shift", "sigmoid"}:
                     _set_argument(args, "--sigmoid_scale", str(config.sigmoid_scale))
@@ -103,8 +110,13 @@ def stage_templates(job: Job, settings: Settings, run: Path, cache: Path, kinds:
             _set_argument(args, "--seed", str(config.seed))
             stage.preview_memory = resolve_preview_memory(job, settings, native=False)
             _set_argument(args, "--blocks_to_swap", str(stage.preview_memory["blocks_to_swap"]))
-            _set_argument(args, "--video_length", str(sample_frames))
-            index = args.index("--video_size")
+            if job.family == "qwen21":
+                if not config.fp8_scaled:
+                    args.remove("--fp8_scaled")
+                index = args.index("--image_size")
+            else:
+                _set_argument(args, "--video_length", str(sample_frames))
+                index = args.index("--video_size")
             args[index + 1 : index + 3] = [str(sample_height), str(sample_width)]
             _set_argument(args, "--lora_weight", str(paths.directory / f"{output_name}.safetensors"))
             if stage.preview_memory["mode"] == "automatic":
