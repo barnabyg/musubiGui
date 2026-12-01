@@ -15,7 +15,13 @@ import psutil
 from musubi_gui.processes import identity_status, observed_tree, process_identity, terminate_owned
 from musubi_gui.recipe import reference_environment
 from musubi_gui.redaction import redact
-from musubi_gui.run_cache import cache_artifacts, seed_wan_tokenizer, share_wan_tokenizer
+from musubi_gui.run_cache import (
+    cache_artifacts,
+    seed_qwen21_processor,
+    seed_wan_tokenizer,
+    share_qwen21_processor,
+    share_wan_tokenizer,
+)
 from musubi_gui.run_control import TRAINING_FINISHED, collect, drop, request_file, stopped_by_save
 from musubi_gui.run_paths import RunPaths
 from musubi_gui.run_performance import RunPerformance, start_performance
@@ -215,6 +221,10 @@ class RunExecution:
             environment["HF_HUB_OFFLINE"] = "1"
             log.write("Using the shared Wan tokenizer; Hugging Face Hub access is off for this stage.\n")
             log.flush()
+        elif seed_qwen21_processor(self.run):
+            environment["HF_HUB_OFFLINE"] = "1"
+            log.write("Using the shared Qwen-Image 2.1 processor; Hugging Face Hub access is off for this stage.\n")
+            log.flush()
         if os.name == "nt":
             return job_object.spawn(stage["args"], cwd=settings.checkout, env=environment, log=log)
         # B603: trusted recipe adapter builds arrays; no API accepts executable commands.
@@ -359,6 +369,7 @@ class RunExecution:
                 return False
             raise ValueError(f"{stage['name']} exited {code}. Inspect logs, then prepare a new Run from frozen inputs.")
         share_wan_tokenizer(self.run)
+        share_qwen21_processor(self.run)
         if self.preparing:
             artifacts = cache_artifacts(self.run, stage["name"])
             if self.run.get("stage_keys") and not artifacts:

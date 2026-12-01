@@ -239,4 +239,22 @@ def diagnostics(settings: Settings) -> dict[str, Any]:
     for name, value in settings.models.items():
         if value and not component_present(name, value):
             check(name, "error", "Model component is missing; select an existing file inside a configured model root.")
+    if settings.models.get("qwen21_text"):
+        # Imported here: the processor module reads snapshots, which import this module.
+        from musubi_gui import qwen21_processor
+
+        processor = qwen21_processor.model_processor(settings.models["qwen21_text"])
+        if (
+            settings.cache_root and qwen21_processor.verified(qwen21_processor.shared_directory(settings.cache_root))
+        ) or (processor and qwen21_processor.verified(processor)):
+            check(
+                "Qwen-Image 2.1 processor", "ok", "Available locally; Qwen-Image 2.1 Runs need no Hugging Face access."
+            )
+        else:
+            check(
+                "Qwen-Image 2.1 processor",
+                "warning",
+                "Not found locally. The first Qwen-Image 2.1 Run downloads it from Hugging Face; later Runs reuse it. "
+                "A processor folder beside the text encoder folder, as in the Qwen/Qwen-Image-2.1 download, is used directly.",
+            )
     return {"checks": checks, "environment": environment}

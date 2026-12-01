@@ -94,3 +94,5 @@ def test_qwen21_components_may_be_model_folders_but_other_components_may_not(tmp
     errors = {check["name"] for check in diagnostics(settings)["checks"] if check["status"] == "error"}
     assert not errors & {"qwen21_dit", "qwen21_text", "qwen21_vae"}
     assert {"qwen21_missing", "wan_vae"} <= errors
+    processor = next(check for check in diagnostics(settings)["checks"] if check["name"] == "Qwen-Image 2.1 processor")
+    assert processor["status"] == "warning" and "first Qwen-Image 2.1 Run downloads it" in processor["message"]
