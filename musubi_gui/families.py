@@ -21,6 +21,9 @@ IMAGE_ONLY: frozenset[Family] = frozenset({"qwen21"})
 
 QWEN21_RECIPE = "text-to-image"
 
+# How messages name each family's pinned recipe.
+RECIPE_NAMES: dict[Family, str] = {"wan": "WAN", "h3": "H3", "qwen21": "Qwen-Image 2.1"}
+
 # Components that upstream also reads from a Diffusers or Transformers folder.
 FOLDER_COMPONENTS: frozenset[str] = frozenset(COMPONENTS["qwen21"])
 

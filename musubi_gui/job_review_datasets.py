@@ -6,6 +6,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from musubi_gui.families import RECIPE_NAMES
 from musubi_gui.job_models import Job
 from musubi_gui.training_sections import dataset_resolution
 from musubi_gui.video_sampling import plan_windows
@@ -54,7 +55,7 @@ def review_items(
         if suffix not in supported:
             target = "PNG, JPEG, WebP or BMP" if item["kind"] == "image" else "MP4"
             errors.add(
-                f"{name}: {suffix} {item['kind']} files can be previewed but are not supported by the pinned {job.family.upper()} training recipe. Convert to {target} or exclude this item before preparation.",
+                f"{name}: {suffix} {item['kind']} files can be previewed but are not supported by the pinned {RECIPE_NAMES[job.family]} training recipe. Convert to {target} or exclude this item before preparation.",
                 view="preview",
                 **target_item,
             )

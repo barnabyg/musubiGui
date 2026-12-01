@@ -10,7 +10,7 @@ from fastapi import HTTPException
 
 from musubi_gui.diagnostics import upstream_revision
 from musubi_gui.disk_estimate import check_volumes, estimate_disk, free_space_reader
-from musubi_gui.families import COMPONENTS, GEOMETRY_MULTIPLE
+from musubi_gui.families import COMPONENTS, GEOMETRY_MULTIPLE, IMAGE_ONLY
 from musubi_gui.h3 import validate_h3
 from musubi_gui.job_models import Job
 from musubi_gui.job_review_datasets import ReviewMessages, add_duplicate_warnings, plan_job_windows, review_items
@@ -187,7 +187,15 @@ def review_job(root: Path, job: Job, settings: Settings, *, fixture_mode: bool =
                 )
             prefix = f'Dataset "{dataset["name"]}": ' if len(job.datasets) > 1 else ""
             try:
-                effective_items.extend(review_items(store, job, dataset, prefix, errors, warnings, audio_coverage))
+                reviewed = review_items(store, job, dataset, prefix, errors, warnings, audio_coverage)
+                videos = sum(item["kind"] == "video" for item in reviewed)
+                if job.family in IMAGE_ONLY and videos:
+                    errors.add(
+                        f'Dataset "{dataset["name"]}": Qwen-Image 2.1 trains on still images only, and this dataset '
+                        f"includes {videos} video{'s' if videos != 1 else ''}. Choose an image dataset or exclude its videos.",
+                        field=f"dataset-{entry.dataset_id}",
+                    )
+                effective_items.extend(reviewed)
             except (ValueError, OSError, ImportError, HTTPException) as error:
                 errors.add(f'Dataset "{dataset["name"]}": {error}', dataset_id=entry.dataset_id)
     # Image sections always cache one frame. Clip controls matter only to videos;

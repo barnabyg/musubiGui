@@ -31,6 +31,8 @@ def configuration_errors(job: Job, *, has_videos: bool = True) -> list[str]:
                 errors.append("Sample duration: Wan requires 4*n+1 frames, or one frame for an image sample.")
             elif job.family == "h3" and (not 124 <= frames <= 345 or (frames - 5) % 17):
                 errors.append("Sample duration: H3 requires 17*n+5 frames between 124 and 345 (24 fps).")
+            elif job.family == "qwen21" and config.sample_frames is not None and frames != 1:
+                errors.append("Sample duration: Qwen-Image 2.1 samples are single images; use one frame.")
     if job.family == "h3" and config.timestep_sampling != "uniform":
         errors.append("Timestep strategy: the pinned H3 trainer supports uniform sampling only.")
     if job.family == "wan":
@@ -94,6 +96,8 @@ def configuration_errors(job: Job, *, has_videos: bool = True) -> list[str]:
             )
         if config.block_swap_h2d_only:
             errors.append("Memory: H2D-only swapping belongs to the H3 recipe.")
+        if config.frames != 1:
+            errors.append("Frames: Qwen-Image 2.1 trains on single images; use one frame.")
     else:
         if config.recipe != "guidance-loss":
             errors.append(
