@@ -95,6 +95,11 @@ def synthetic_checkout(root: Path, sample: Path) -> dict[str, str]:
                 f"main({stage!r}, architecture={architecture!r})\n",
                 encoding="utf-8",
             )
+    (checkout / "convert_lora.py").write_text(
+        f"import sys\nsys.path.insert(0, {package_root!r})\n"
+        "from musubi_gui.acceptance_worker import convert_lora\nconvert_lora()\n",
+        encoding="utf-8",
+    )
     accelerate = checkout / "accelerate" / "commands"
     accelerate.mkdir(parents=True)
     (accelerate.parent / "__init__.py").write_text(

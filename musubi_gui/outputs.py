@@ -12,6 +12,7 @@ from typing import Any, Iterator
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
+from musubi_gui import comfyui_export
 from musubi_gui.media_probe import inspect
 from musubi_gui.preview import preview_step
 from musubi_gui.redaction import redact
@@ -21,12 +22,14 @@ from musubi_gui.run_deletion import output_index_file
 from musubi_gui.run_paths import RunPaths
 from musubi_gui.runs import RunService
 from musubi_gui.safetensors_file import complete_safetensors
-from musubi_gui.settings import atomic_json, load_settings, within_root
+from musubi_gui.settings import atomic_json, load_settings, training_settings, within_root
 from musubi_gui.snapshots import digest_file
 from musubi_gui.step_offset import numbers_continuously
 from musubi_gui.wan_pair_runtime import is_paired
 
 _lock = threading.RLock()
+# Converting a LoRA takes seconds to minutes; it never holds up output scans.
+_conversion_lock = threading.Lock()
 IMAGES = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff", ".gif"}
 VIDEOS = {".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v"}
 AUDIO = {".aac", ".flac", ".m4a", ".mp3", ".ogg", ".opus", ".wav"}
@@ -396,7 +399,7 @@ class OutputBrowser:
             "latest": ids[-1],
         }
 
-    def file(self, run_id: str, identity: str, download: bool) -> FileResponse:
+    def _entry(self, run_id: str, identity: str) -> tuple[dict[str, Any], dict[str, Any]]:
         run = self.service.get(run_id)
         if run["status"] == "deleting":
             raise HTTPException(404, BEING_DELETED)
@@ -407,7 +410,43 @@ class OutputBrowser:
             entries = self._load(run_id)
         if identity not in entries:
             raise HTTPException(404, "Output not found. Refresh the output browser.")
-        entry = entries[identity]
+        return run, entries[identity]
+
+    def _comfyui_source(self, run_id: str, identity: str) -> tuple[dict[str, Any], Path, Path]:
+        run, entry = self._entry(run_id, identity)
+        if run["job"]["family"] not in comfyui_export.FAMILIES:
+            raise ValueError("ComfyUI copies are made for Qwen-Image 2.1 LoRAs only.")
+        source = self._file(run, entry["path"])
+        if entry.get("kind") != "checkpoint" or source.suffix.lower() != ".safetensors" or not source.is_file():
+            raise ValueError("Choose an available LoRA checkpoint to convert for ComfyUI.")
+        return run, source, comfyui_export.comfyui_path(self._directory(run), source)
+
+    def comfyui(self, run_id: str, identity: str) -> dict[str, Any]:
+        """Convert once per LoRA write; a later write of the same name converts again."""
+        with _conversion_lock:
+            _, source, destination = self._comfyui_source(run_id, identity)
+            if not destination.is_file() or destination.stat().st_mtime_ns < source.stat().st_mtime_ns:
+                settings = training_settings(self.service.root, fixture_mode=self.service.fixture_mode)
+                comfyui_export.convert(settings, source, destination)
+            return {
+                "name": destination.name,
+                "bytes": destination.stat().st_size,
+                "file_url": f"/api/runs/{run_id}/outputs/{identity}/comfyui",
+            }
+
+    def comfyui_file(self, run_id: str, identity: str) -> FileResponse:
+        run, source, destination = self._comfyui_source(run_id, identity)
+        if not destination.is_file():
+            raise HTTPException(404, "Convert this LoRA for ComfyUI first.")
+        name = download_name(run["job"], source)
+        return FileResponse(
+            destination,
+            media_type="application/octet-stream",
+            filename=f"{Path(name).stem}-comfyui{source.suffix}",
+        )
+
+    def file(self, run_id: str, identity: str, download: bool) -> FileResponse:
+        run, entry = self._entry(run_id, identity)
         file = self._file(run, entry["path"])
         if not file.is_file():
             raise HTTPException(404, "Output is missing or moved; restore its original location.")
@@ -505,6 +544,16 @@ def output_router(service: RunService) -> APIRouter:
     def file(run_id: str, identity: str, download: bool = False) -> FileResponse:
         with output_errors():
             return browser.file(run_id, identity, download)
+
+    @router.post("/{run_id}/outputs/{identity}/comfyui")
+    def comfyui(run_id: str, identity: str) -> dict[str, Any]:
+        with output_errors():
+            return browser.comfyui(run_id, identity)
+
+    @router.get("/{run_id}/outputs/{identity}/comfyui")
+    def comfyui_file(run_id: str, identity: str) -> FileResponse:
+        with output_errors():
+            return browser.comfyui_file(run_id, identity)
 
     @router.get("/{run_id}/compare/{other_id}")
     def compare(run_id: str, other_id: str) -> dict[str, Any]:

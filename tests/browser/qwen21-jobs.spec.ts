@@ -103,3 +103,35 @@ test('Settings takes Qwen-Image 2.1 model folders', async ({ page }) => {
     await app.close();
   }
 });
+
+test('a completed Qwen-Image 2.1 Run converts its LoRA for ComfyUI', async ({
+  page,
+}) => {
+  const app = await runWorkspace({ qwen21: true });
+  try {
+    const job = app.manifest.jobs.find((item) => item.family === 'qwen21')!;
+    await app.post('/api/runs/prepare', { job_id: job.id, start: true });
+    await page.goto(app.url);
+    await page.getByRole('button', { name: 'Runs', exact: true }).click();
+    await page
+      .getByRole('button', { name: `${job.name} · QWEN21 · r1`, exact: true })
+      .click();
+    await expect(
+      page.getByText('State: Completed', { exact: true }),
+    ).toBeVisible({ timeout: 240_000 });
+    const panel = page.getByRole('region', { name: 'ComfyUI LoRAs' });
+    const convert = panel.getByRole('button', {
+      name: `Convert ${job.name.replaceAll(' ', '-')}-r1.safetensors for ComfyUI`,
+    });
+    await convert.click();
+    const download = panel.getByRole('link', { name: /Download ComfyUI LoRA/ });
+    await expect(download).toBeVisible({ timeout: 240_000 });
+    const [file] = await Promise.all([
+      page.waitForEvent('download'),
+      download.click(),
+    ]);
+    expect(file.suggestedFilename()).toBe(`${job.name}-r1-comfyui.safetensors`);
+  } finally {
+    await app.close();
+  }
+});

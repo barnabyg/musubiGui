@@ -33,6 +33,21 @@ def tensor(file: Path, **metadata: str) -> None:
     file.write_bytes(len(header).to_bytes(8, "little") + header + bytes(4))
 
 
+def convert_lora() -> None:
+    """Stands in for upstream convert_lora.py: a labelled copy that records its source and target format."""
+    parser = argparse.ArgumentParser(description=convert_lora.__doc__)
+    parser.add_argument("--input", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--target", choices=["other", "default"], required=True)
+    parser.add_argument("--diffusers_prefix", default="diffusion_model")
+    args = parser.parse_args()
+    if not args.input.is_file():
+        print(f"Input LoRA not found: {args.input}", flush=True)
+        raise SystemExit(2)
+    tensor(args.output, converted_from=args.input.name, target=args.target, prefix=args.diffusers_prefix)
+    print("SYNTHETIC LoRA conversion complete", flush=True)
+
+
 def main(stage: str | None = None, *, architecture: str | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     if stage is None:
