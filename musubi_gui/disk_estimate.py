@@ -17,13 +17,14 @@ MINIMUM_MARGIN = GB
 # Temporary files, logs and caches the estimate does not itemize.
 MARGIN_FRACTION = 0.1
 # LoRA bytes are linear in rank: Wan rank 8 and 16, H3 rank 4 and 8 (docs/reference).
-# Qwen-Image 2.1 values are provisional until measured on the target PC.
-CHECKPOINT_BYTES = {"wan": (136_456, 19_169_495), "h3": (69_832, 18_636_932), "qwen21": (100_000, 10_000_000)}
+# Qwen-Image 2.1 rank 4 and 16 (docs/reference/evidence/qwen21-capacity.json).
+CHECKPOINT_BYTES = {"wan": (136_456, 19_169_495), "h3": (69_832, 18_636_932), "qwen21": (85_891, 10_485_867)}
 # AdamW state holds the weights and two moments: 920,958,520 / 306,848,376 and 447,704,425 / 149,165,288.
 STATE_TO_CHECKPOINT = 3.0014
 # Mean text cache per item and Hugging Face files per Run in the #26 trial.
-TEXT_CACHE_BYTES = {"wan": 397_532, "h3": 491_904, "qwen21": 1_000_000}
-HUGGING_FACE_BYTES = {"wan": 21_508_498, "h3": 11_505_839, "qwen21": 16_000_000}
+# Qwen-Image 2.1 from its reference scenario, with a one-sentence caption.
+TEXT_CACHE_BYTES = {"wan": 397_532, "h3": 491_904, "qwen21": 140_032}
+HUGGING_FACE_BYTES = {"wan": 21_508_498, "h3": 11_505_839, "qwen21": 15_885_038}
 # Largest measured sample per pixel-frame: the 256x256x17 Wan smoke sample.
 SAMPLE_BYTES_PER_PIXEL_FRAME = 0.25
 # Fixture-mode only, so a browser test can report low free space.
@@ -36,8 +37,8 @@ def _latent_bytes(family: str, config: "JobConfig", frames: int) -> int:
         # 16 channels at 1/8 scale, one latent per four frames, two bytes per value and a safetensors header.
         return 2 * 16 * ((max(1, frames) - 1) // 4 + 1) * (height // 8) * (width // 8) + 216
     if family == "qwen21":
-        # 64 BF16 channels at 1/16 scale and a safetensors header.
-        return 2 * 64 * (height // 16) * (width // 16) + 256
+        # 64 BF16 channels at 1/16 scale and a safetensors header: 131,368 bytes at 512x512.
+        return 2 * 64 * (height // 16) * (width // 16) + 296
     if frames == 1:
         # An image is one latent token of 24 F32 channels at 1/16 scale, the same rate as the video fit below,
         # plus its two silent audio frames and header. Measured at 640x352 only (85,980 bytes).

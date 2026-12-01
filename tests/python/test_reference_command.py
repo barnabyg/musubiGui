@@ -124,3 +124,23 @@ def test_wan_rejects_bf16_sources_before_the_fp16_training_recipe(tmp_path: Path
     report = json.loads(next(output.glob("wan-*/evidence.json")).read_text(encoding="utf-8"))
     assert any("wan_low: this reference recipe requires FP16" in message for message in report["blockers"])
     assert report["stages"] == []
+
+
+def test_qwen21_reference_plans_an_image_scenario_with_model_folders(tmp_path: Path) -> None:
+    from musubi_gui.reference import dataset_config, model_identity
+
+    run, cache = tmp_path / "run", tmp_path / "cache"
+    run.mkdir()
+    dataset_config(run, cache, "qwen21")
+    toml = (run / "dataset.toml").read_text(encoding="utf-8")
+    assert "image_directory" in toml and "target_frames" not in toml and "resolution = [512, 512]" in toml
+    folder = tmp_path / "transformer"
+    folder.mkdir()
+    header = json.dumps({"a": {"dtype": "BF16", "shape": [1], "data_offsets": [0, 2]}}).encode()
+    (folder / "diffusion_pytorch_model-00001-of-00002.safetensors").write_bytes(
+        len(header).to_bytes(8, "little") + header + bytes(2)
+    )
+    (folder / "config.json").write_text("{}", encoding="utf-8")
+    identity = model_identity(folder)
+    assert identity["bytes"] == 8 + len(header) + 2 + 2
+    assert identity["header_sha256"]

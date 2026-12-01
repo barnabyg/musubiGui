@@ -22,7 +22,7 @@ def test_new_qwen21_draft_is_a_realistic_image_lora() -> None:
     assert config.recipe == "text-to-image"
     assert config.timestep_sampling == "qwen_shift"
     assert config.fp8_scaled and not config.block_swap_h2d_only
-    assert 0 <= config.blocks_to_swap < 32
+    assert config.blocks_to_swap == 0
     assert (config.steps, config.save_every, config.save_state, config.sample_prompt) == (2000, 100, True, "")
 
 

@@ -56,6 +56,12 @@ def prepare(root: Path, family: str) -> None:
 
 
 def inspect(path: Path) -> dict[str, int]:
+    if path.suffix.lower() == ".png":
+        from PIL import Image
+
+        with Image.open(path) as image:
+            image.load()
+            return {"width": image.width, "height": image.height}
     import av
 
     with av.open(str(path)) as media:

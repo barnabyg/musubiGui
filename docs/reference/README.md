@@ -56,7 +56,7 @@ pass the execution support gate on this machine. Human playback/quality review r
 recommended. Successful smoke tests do not demonstrate useful learning or
 production-resolution performance.
 
-Follow [Wan](wan.md) and [H3](h3.md) for recipes, actual evidence, limitations and manual checks.
+Follow [Wan](wan.md), [H3](h3.md) and [Qwen-Image 2.1](qwen21.md) for recipes, actual evidence, limitations and manual checks.
 The runner is intentionally limited to these recipes: no I2V/Ref2VA, full fine-tuning,
 caption automation, remote hosting, job queue or resume support is introduced.
 
@@ -64,6 +64,7 @@ caption automation, remote hosting, job queue or resume support is introduced.
 
 - [Wan](wan.md): Wan 2.2 recipe, alternating high/low workflow, target-PC trials, network access and measured disk use.
 - [H3](h3.md): MiniMax H3 recipe, target-PC trials including images and Triton on Windows, and measured disk use.
+- [Qwen-Image 2.1](qwen21.md): components, the text-to-image recipe, target-PC capacity, measured disk use and ComfyUI conversion.
 - [Offline Wan weight conversion](wan-conversion.md): converting existing scaled-FP8 Wan files to the native FP16 inputs the recipe needs.
 - [Musubi Tuner caching](caching.md): how the pinned upstream builds and reuses latent and text caches, with a manual test.
 - [Preview GPU memory selection](preview-memory.md): measured preview and final-sample memory profiles and a manual comparison command.

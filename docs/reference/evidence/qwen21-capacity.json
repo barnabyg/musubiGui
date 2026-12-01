@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "date": "2026-12-01",
+  "scenario": "Qwen-Image 2.1 capacity at the new-job default through the Job and Run path: 1024x1024, rank 16, no block swapping, runtime FP8 scaling, previews every 3 steps and an 8-step final sample; Save and stop, then resume from the saved state (#246)",
+  "gpu_evidence": true,
+  "status": "passed",
+  "upstream_revision": "37382f2018e62b67b719e740307af940fffaa0c9",
+  "hardware": {
+    "gpu": "NVIDIA GeForce RTX 3090",
+    "vram_mib": 24576,
+    "host_ram_gb": 96,
+    "os": "Windows 11",
+    "gpu_power_note": "The owner's GPU power limit and fan profile were left unchanged."
+  },
+  "method": "Isolated GPU acceptance workspace (musubi_gui.acceptance --mode gpu --qwen21 --prepare-only), QWEN21 acceptance 1 edited to the configuration above. Its dataset is two synthetic 512x512 captioned images, trained at the 1024x1024 bucket. Driven through RunService; whole-device VRAM sampled every 0.5 s with nvidia-smi.",
+  "configuration": {
+    "width": 1024,
+    "height": 1024,
+    "rank": 16,
+    "alpha": 16,
+    "blocks_to_swap": 0,
+    "fp8_scaled": true,
+    "steps": 6,
+    "save_every": 2,
+    "preview_every": 3,
+    "sample_steps": 8
+  },
+  "result": {
+    "family": "qwen21",
+    "stop": {
+      "stop_kind": "save",
+      "controls": [
+        {
+          "action": "save_and_stop",
+          "requested": "2026-12-01T21:41:54.751787+00:00",
+          "handled": "2026-12-01T21:42:00.038707+00:00",
+          "step": 2
+        }
+      ],
+      "states": [["QWEN21-acceptance-1-r2-step00000002-state", 2, 2]]
+    },
+    "resume": {
+      "segment": {
+        "target_steps": 6,
+        "step_offset": 2,
+        "additional_steps": 4,
+        "counter_resets": false,
+        "data_position_restored": false,
+        "optimizer_step_before": 2
+      },
+      "checkpoints": [
+        "QWEN21-acceptance-1-r2-step00000004.safetensors",
+        "QWEN21-acceptance-1-r2.safetensors"
+      ],
+      "status": "completed"
+    },
+    "elapsed_seconds": 259.8,
+    "peak_device_vram_mib": 19171
+  },
+  "measurements": {
+    "peak_device_vram_mib": 19171,
+    "seconds_per_step_without_previews": 6.74,
+    "seconds_per_step_with_previews": 11.2,
+    "lora_rank_16_bytes": 167859768,
+    "lora_bytes_fit": "85,891 + 10,485,867 per rank, from ranks 4 and 16"
+  },
+  "checks": [
+    "Training, in-run previews at steps 3 and 6 and the final sample all fit, peaking at 19.2 GiB including about 1 GiB of desktop use.",
+    "Save and stop at step 2 left a valid state; the resumed segment continued from step 2 to 6.",
+    "The final LoRA converted for ComfyUI with upstream convert_lora.py: 672 Musubi keys became 448 Diffusers keys, including img_mlp.gate_layer."
+  ],
+  "limits": "Synthetic media and 6 steps establish capacity and mechanics, not learning quality. Larger ranks, sizes above 1024x1024 or other GPU use need block swapping."
+}

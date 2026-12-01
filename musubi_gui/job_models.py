@@ -11,8 +11,9 @@ from musubi_gui.wan_pair import PAIRED_RECIPE
 
 NEW_DRAFT_STEPS = 2000
 NEW_DRAFT_EXPERT_INTERVAL = 100
-# Provisional until measured on the target PC; upstream allows fewer than 32 of the 32 default blocks.
-QWEN21_DEFAULT_BLOCKS_TO_SWAP = 16
+# 1024x1024, rank 16 and no swapping peaked at 19.2 GiB of the RTX 3090's 24 GiB, previews included
+# (docs/reference/evidence/qwen21-capacity.json). Upstream allows fewer than 32 of the 32 blocks.
+QWEN21_DEFAULT_BLOCKS_TO_SWAP = 0
 
 
 class JobConfig(BaseModel):

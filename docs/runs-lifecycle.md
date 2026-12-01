@@ -76,6 +76,8 @@ first Wan Run downloads it and needs Hub access. Later Wan Runs use a verified s
 copy under the cache root and run with Hub access off, as
 [Wan network access](reference/wan.md#network-access) describes. H3 still downloads its
 processor, config and tokenizer into each Run's cache, so every H3 Run needs Hub access.
+Qwen-Image 2.1 Runs use the processor folder beside the text encoder or a verified shared
+copy, as [its guide](reference/qwen21.md#components) describes, and run with Hub access off.
 
 ## GPU lease
 
