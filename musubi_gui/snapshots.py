@@ -394,7 +394,7 @@ def verify_inputs(run: dict[str, Any]) -> None:
     if "timestep_sampling" in config:
         parameters = [("--timestep_sampling", config["timestep_sampling"])]
         tunable = run["job"]["family"] in {"wan", "qwen21"}
-        if tunable and config["timestep_sampling"] in {"shift", "sigmoid"}:
+        if tunable and config["timestep_sampling"] in {"shift", "sigmoid", "qwen_shift"}:
             parameters.append(("--sigmoid_scale", str(config.get("sigmoid_scale", 1.0))))
         if tunable and config["timestep_sampling"] == "shift":
             parameters.append(("--discrete_flow_shift", str(config.get("discrete_flow_shift", 3.0))))

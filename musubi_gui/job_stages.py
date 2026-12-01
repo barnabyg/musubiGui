@@ -84,7 +84,8 @@ def stage_templates(job: Job, settings: Settings, run: Path, cache: Path, kinds:
                     args.remove(flag)
             if job.family in {"wan", "qwen21"}:
                 _set_argument(args, "--timestep_sampling", config.timestep_sampling)
-                if config.timestep_sampling in {"shift", "sigmoid"}:
+                # Upstream scales the logits of qwen_shift by the sigmoid scale too.
+                if config.timestep_sampling in {"shift", "sigmoid", "qwen_shift"}:
                     _set_argument(args, "--sigmoid_scale", str(config.sigmoid_scale))
                 if config.timestep_sampling == "shift":
                     _set_argument(args, "--discrete_flow_shift", str(config.discrete_flow_shift))
