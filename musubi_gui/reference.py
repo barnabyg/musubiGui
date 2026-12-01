@@ -219,17 +219,17 @@ def execute(family: str, settings: Settings, plan_only: bool, timeout: int) -> t
         }
         dataset_config(run, cache, family)
         stages = STAGES[family](settings, run, cache)
+        evidence["plan"] = [{"name": stage.name, "args": stage.args} for stage in stages]
+        evidence["cache_root"] = str(cache)
+        if plan_only:
+            evidence["status"] = "plan_only"
+            return 0, evidence_path
         offline = family == "qwen21" and qwen21_processor.seed_run(
             qwen21_processor.shared_directory(settings.cache_root),
             cache,
             qwen21_processor.model_processor(settings.models.get("qwen21_text", "")),
         )
         evidence["hub_offline"] = offline
-        evidence["plan"] = [{"name": stage.name, "args": stage.args} for stage in stages]
-        evidence["cache_root"] = str(cache)
-        if plan_only:
-            evidence["status"] = "plan_only"
-            return 0, evidence_path
         evidence["status"] = "running"
         for stage in stages:
             measurement = stage_run(stage, settings, run, cache, timeout, offline=offline)
