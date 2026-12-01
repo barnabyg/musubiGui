@@ -11,6 +11,7 @@ from typing import Any
 
 import psutil
 
+from musubi_gui.families import component_present
 from musubi_gui.settings import Settings, atomic_json, validate_paths, within_root
 
 REPORT_VERSION = 1
@@ -236,6 +237,6 @@ def diagnostics(settings: Settings) -> dict[str, Any]:
                 + note,
             )
     for name, value in settings.models.items():
-        if value and not Path(value).is_file():
+        if value and not component_present(name, value):
             check(name, "error", "Model component is missing; select an existing file inside a configured model root.")
     return {"checks": checks, "environment": environment}

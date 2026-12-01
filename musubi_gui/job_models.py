@@ -4,12 +4,15 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from musubi_gui.families import GEOMETRY_MULTIPLE, QWEN21_RECIPE, Family
 from musubi_gui.recipe import CAPTION
 from musubi_gui.redaction import redact
 from musubi_gui.wan_pair import PAIRED_RECIPE
 
 NEW_DRAFT_STEPS = 2000
 NEW_DRAFT_EXPERT_INTERVAL = 100
+# Provisional until measured on the target PC; upstream allows fewer than 32 of the 32 default blocks.
+QWEN21_DEFAULT_BLOCKS_TO_SWAP = 16
 
 
 class JobConfig(BaseModel):
@@ -36,7 +39,7 @@ class JobConfig(BaseModel):
     alpha: int = 8
     learning_rate: float = 0.0001
     optimizer: Literal["AdamW", "AdamW8bit"] = "AdamW"
-    timestep_sampling: Literal["shift", "sigmoid", "uniform"] = "shift"
+    timestep_sampling: Literal["shift", "sigmoid", "uniform", "qwen_shift"] = "shift"
     sigmoid_scale: float = 1.0
     discrete_flow_shift: float = 3.0
     steps: int = 2
@@ -71,8 +74,20 @@ class JobConfig(BaseModel):
 def smoke_config(family: str) -> JobConfig:
     """The quick execution check, which proves mechanics and not learning.
 
-    H3 fields missing from saved revisions and exports resolve to these values, so they must stay fixed.
+    H3 and Qwen-Image 2.1 fields missing from saved revisions and exports resolve to these values,
+    so they must stay fixed.
     """
+    if family == "qwen21":
+        return JobConfig(
+            recipe=QWEN21_RECIPE,
+            timestep_sampling="qwen_shift",
+            width=512,
+            height=512,
+            frames=1,
+            rank=4,
+            alpha=4,
+            blocks_to_swap=QWEN21_DEFAULT_BLOCKS_TO_SWAP,
+        )
     if family == "h3":
         return JobConfig(
             recipe="guidance-loss",
@@ -90,11 +105,11 @@ def smoke_config(family: str) -> JobConfig:
 
 def default_config(family: str) -> JobConfig:
     """Where a new draft starts: the capacity measured in #26, long enough to learn, and no placeholder prompt."""
-    size: dict[str, Any] = (
-        {"width": 640, "height": 352, "rank": 8, "alpha": 8, "sample_steps": 10}
-        if family == "h3"
-        else {"width": 832, "height": 480, "frames": 33, "rank": 16, "alpha": 16, "sample_steps": 20}
-    )
+    size: dict[str, Any] = {
+        "wan": {"width": 832, "height": 480, "frames": 33, "rank": 16, "alpha": 16, "sample_steps": 20},
+        "h3": {"width": 640, "height": 352, "rank": 8, "alpha": 8, "sample_steps": 10},
+        "qwen21": {"width": 1024, "height": 1024, "rank": 16, "alpha": 16, "sample_steps": 20},
+    }[family]
     return smoke_config(family).model_copy(
         update={
             **size,
@@ -127,7 +142,7 @@ class JobDraft(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str = "Untitled job"
-    family: Literal["wan", "h3"] = "wan"
+    family: Family = "wan"
     datasets: list[JobDataset] = Field(default_factory=list)
     config: JobConfig = Field(default_factory=JobConfig)
 
@@ -146,10 +161,11 @@ class JobDraft(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def family_defaults(cls, value: Any) -> Any:
-        if isinstance(value, dict) and value.get("family") == "h3":
+        family = value.get("family") if isinstance(value, dict) else None
+        if family in {"h3", "qwen21"}:
             supplied = value.get("config", {})
             if isinstance(supplied, dict):
-                return {**value, "config": {**smoke_config("h3").model_dump(), **supplied}}
+                return {**value, "config": {**smoke_config(family).model_dump(), **supplied}}
         return value
 
 
@@ -192,7 +208,7 @@ class NamedPreset(BaseModel):
 class Preset(NamedPreset):
     version: Literal[1] = 1
     id: str
-    family: Literal["wan", "h3"]
+    family: Family
     config: JobConfig
     dataset_resolutions: dict[str, tuple[int, int] | None] = Field(
         default_factory=dict, exclude_if=lambda value: not value
@@ -285,7 +301,7 @@ class PresetSelection(BaseModel):
 class Conversion(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    family: Literal["wan", "h3"]
+    family: Family
     revision: int
     confirmed: bool = False
 
@@ -307,7 +323,7 @@ def export_draft(draft: JobDraft) -> JobExport:
     return JobExport(version=2, format="musubi-gui-job", draft=JobDraft.model_validate(scrub(draft.model_dump())))
 
 
-def conversion_draft(job: Job, family: Literal["wan", "h3"]) -> JobDraft:
+def conversion_draft(job: Job, family: Family) -> JobDraft:
     shared = {
         key: value
         for key, value in job.config.model_dump().items()
@@ -339,7 +355,7 @@ def conversion_draft(job: Job, family: Literal["wan", "h3"]) -> JobDraft:
     if (job.config.width, job.config.height) != (source.width, source.height):
         for key in ["width", "height"]:
             value = getattr(job.config, key)
-            if value >= 64 and value % (32 if family == "h3" else 16) == 0:
+            if value >= 64 and value % GEOMETRY_MULTIPLE[family] == 0:
                 shared[key] = value
     config = default_config(family).model_copy(update=shared)
     if family == "wan":
