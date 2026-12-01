@@ -428,6 +428,10 @@ class OutputBrowser:
             if not destination.is_file() or destination.stat().st_mtime_ns < source.stat().st_mtime_ns:
                 settings = training_settings(self.service.root, fixture_mode=self.service.fixture_mode)
                 comfyui_export.convert(settings, source, destination)
+                if self.service.get(run_id)["status"] == "deleting":
+                    # Deletion began while converting; leave nothing behind in the Run folder.
+                    destination.unlink(missing_ok=True)
+                    raise HTTPException(404, BEING_DELETED)
             return {
                 "name": destination.name,
                 "bytes": destination.stat().st_size,
