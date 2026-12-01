@@ -23,7 +23,7 @@ execution rather than model quality.
 Prerequisites: the [target hardware](../../README.md#target-hardware), Git, the managed
 Python environment with the supported upstream's dependencies, and the components listed in the
 family guides.
-Recipes pin upstream revision `f8a1b03794a49239a3539015075f5123d6c07d66`.
+Recipes pin upstream revision `37382f2018e62b67b719e740307af940fffaa0c9`.
 The runner rejects other revisions. Settings updates the managed checkout to this pin.
 This pin is a tested integration candidate, not a promise of upstream release stability.
 

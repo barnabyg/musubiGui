@@ -329,6 +329,6 @@ The fixture uses spatial multiples of 16 and `4*n+1` frames. This tiny smoke sce
 establish quality, full-length capacity or dual-expert training. Playback was automated
 and muted; visual quality and useful learning have not been human-reviewed.
 
-Pinned sources: [Wan guide](https://github.com/kohya-ss/musubi-tuner/blob/f8a1b03794a49239a3539015075f5123d6c07d66/docs/wan.md),
-[dataset contract](https://github.com/kohya-ss/musubi-tuner/blob/f8a1b03794a49239a3539015075f5123d6c07d66/docs/dataset_config.md),
-and [A14B configuration](https://github.com/kohya-ss/musubi-tuner/blob/f8a1b03794a49239a3539015075f5123d6c07d66/src/musubi_tuner/wan/configs/wan_t2v_A14B.py).
+Pinned sources: [Wan guide](https://github.com/kohya-ss/musubi-tuner/blob/37382f2018e62b67b719e740307af940fffaa0c9/docs/wan.md),
+[dataset contract](https://github.com/kohya-ss/musubi-tuner/blob/37382f2018e62b67b719e740307af940fffaa0c9/docs/dataset_config.md),
+and [A14B configuration](https://github.com/kohya-ss/musubi-tuner/blob/37382f2018e62b67b719e740307af940fffaa0c9/src/musubi_tuner/wan/configs/wan_t2v_A14B.py).
