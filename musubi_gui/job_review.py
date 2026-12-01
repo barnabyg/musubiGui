@@ -239,9 +239,9 @@ def review_job(root: Path, job: Job, settings: Settings, *, fixture_mode: bool =
         "timestep_range_policy": timestep_range_policy(job),
         "timestep_parameters": (
             {"sigmoid_scale": job.config.sigmoid_scale, "discrete_flow_shift": job.config.discrete_flow_shift}
-            if job.family == "wan" and job.config.timestep_sampling == "shift"
+            if job.family in {"wan", "qwen21"} and job.config.timestep_sampling == "shift"
             else {"sigmoid_scale": job.config.sigmoid_scale}
-            if job.family == "wan" and job.config.timestep_sampling == "sigmoid"
+            if job.family in {"wan", "qwen21"} and job.config.timestep_sampling in {"sigmoid", "qwen_shift"}
             else {}
         ),
         "error_targets": errors.targets,
