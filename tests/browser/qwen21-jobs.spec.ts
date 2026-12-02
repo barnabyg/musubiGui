@@ -47,6 +47,13 @@ test('a new Qwen-Image 2.1 job offers only image datasets and hides video-only s
         'Qwen-Image 2.1 width and height require multiples of 32.',
       ),
     ).toBeVisible();
+    // New Qwen-Image 2.1 drafts bucket, so portraits and landscapes aren't centre-cropped.
+    await expect(
+      page.getByLabel('Enable bucketing', { exact: true }),
+    ).toBeChecked();
+    await expect(
+      page.getByLabel('Do not upscale buckets', { exact: true }),
+    ).toBeChecked();
     await page
       .getByLabel('Default training width', { exact: true })
       .fill('1000');

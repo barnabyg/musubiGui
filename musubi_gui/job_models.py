@@ -115,6 +115,8 @@ def default_config(family: str) -> JobConfig:
         update={
             **size,
             **({"recipe": PAIRED_RECIPE, "expert_interval": NEW_DRAFT_EXPERT_INTERVAL} if family == "wan" else {}),
+            # A single 1024x1024 bucket centre-crops a third of the height from every 2:3 portrait (#251).
+            **({"enable_bucket": True, "bucket_no_upscale": True} if family == "qwen21" else {}),
             "steps": NEW_DRAFT_STEPS,
             "save_every": 100,
             "save_state": True,
@@ -353,6 +355,11 @@ def conversion_draft(job: Job, family: Family) -> JobDraft:
     for key in ["rank", "alpha"]:
         if getattr(job.config, key) != getattr(source, key):
             shared[key] = getattr(job.config, key)
+    # Bucketing moves as a pair, so a default Wan Job does not become a centre-cropping Qwen-Image 2.1 one.
+    bucketing = ["enable_bucket", "bucket_no_upscale"]
+    if all(getattr(job.config, key) == getattr(source, key) for key in bucketing):
+        for key in bucketing:
+            del shared[key]
     if (job.config.width, job.config.height) != (source.width, source.height):
         for key in ["width", "height"]:
             value = getattr(job.config, key)

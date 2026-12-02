@@ -6,7 +6,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from musubi_gui.families import RECIPE_NAMES
+from musubi_gui.families import RECIPE_NAMES, Family
 from musubi_gui.job_models import Job
 from musubi_gui.training_sections import dataset_resolution
 from musubi_gui.video_sampling import plan_windows
@@ -122,6 +122,14 @@ def review_items(
     return items
 
 
+RESHAPED_IMAGE_ADVICE: dict[Family, str] = {
+    "wan": "Enable bucketing to keep the whole image.",
+    "h3": "Bucketing with H3 images has not been tried on the target PC, so crop or resize them to this shape instead.",
+    # Upstream buckets Qwen-Image 2.1 in 32-pixel steps without exceeding the job's area (bucket.py).
+    "qwen21": "Enable bucketing with no upscaling to keep the whole image.",
+}
+
+
 def _reshaped_image_warning(job: Job, dataset: dict[str, Any], items: list[dict[str, Any]]) -> list[str]:
     """Bucketing off leaves the pinned loader one bucket: image_video_dataset.py scales to cover it and centre-crops."""
     config = job.config
@@ -141,11 +149,7 @@ def _reshaped_image_warning(job: Job, dataset: dict[str, Any], items: list[dict[
     return [
         f'Dataset "{dataset["name"]}": {images} a different shape from {width}×{height} and bucketing is '
         "off, so training scales each to cover that size and crops the overflow from the centre. "
-        + (
-            "Enable bucketing to keep the whole image."
-            if job.family == "wan"
-            else "Bucketing with H3 images has not been tried on the target PC, so crop or resize them to this shape instead."
-        )
+        + RESHAPED_IMAGE_ADVICE[job.family]
     ]
 
 
