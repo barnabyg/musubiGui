@@ -36,6 +36,10 @@ def dataset_id(workspace: dict[str, Any], family: str) -> str:
     return str(next(item["dataset_id"] for item in workspace["jobs"] if item["family"] == family))
 
 
+def shape_warnings(result: dict[str, Any]) -> list[str]:
+    return [warning for warning in result["warnings"] if "different shape" in warning]
+
+
 def test_the_smoke_job_reviews_cleanly(workspace: dict[str, Any]) -> None:
     result = review(workspace)
     assert result["valid"], result["errors"]
@@ -90,10 +94,6 @@ def test_disk_estimate_counts_png_samples_and_qwen_latents() -> None:
     assert estimate["caches"] >= 2 * 64 * 64 * 64
     previews = estimate_disk("qwen21", config.model_copy(update={"preview_every": 1, "steps": 2}), [], media_bytes=0)
     assert previews["samples"] == 3 * (4 * 1024 * 1024 + 4096)
-
-
-def shape_warnings(result: dict[str, Any]) -> list[str]:
-    return [warning for warning in result["warnings"] if "different shape" in warning]
 
 
 def test_reshaped_images_recommend_bucketing_not_the_h3_cropping_advice(workspace: dict[str, Any]) -> None:

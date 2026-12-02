@@ -334,8 +334,6 @@ def conversion_draft(job: Job, family: Family) -> JobDraft:
         in {
             "batch_size",
             "repeats",
-            "enable_bucket",
-            "bucket_no_upscale",
             "learning_rate",
             "steps",
             "gradient_accumulation",
@@ -356,10 +354,8 @@ def conversion_draft(job: Job, family: Family) -> JobDraft:
         if getattr(job.config, key) != getattr(source, key):
             shared[key] = getattr(job.config, key)
     # Bucketing moves as a pair, so a default Wan Job does not become a centre-cropping Qwen-Image 2.1 one.
-    bucketing = ["enable_bucket", "bucket_no_upscale"]
-    if all(getattr(job.config, key) == getattr(source, key) for key in bucketing):
-        for key in bucketing:
-            del shared[key]
+    if (job.config.enable_bucket, job.config.bucket_no_upscale) != (source.enable_bucket, source.bucket_no_upscale):
+        shared.update(enable_bucket=job.config.enable_bucket, bucket_no_upscale=job.config.bucket_no_upscale)
     if (job.config.width, job.config.height) != (source.width, source.height):
         for key in ["width", "height"]:
             value = getattr(job.config, key)

@@ -24,7 +24,6 @@ def test_new_qwen21_draft_is_a_realistic_image_lora() -> None:
     assert config.fp8_scaled and not config.block_swap_h2d_only
     assert config.blocks_to_swap == 0
     assert (config.steps, config.save_every, config.save_state, config.sample_prompt) == (2000, 100, True, "")
-    # A 1024x1024 bucket would centre-crop a third of the height from every 2:3 portrait (#251).
     assert (config.enable_bucket, config.bucket_no_upscale) == (True, True)
 
 
@@ -58,7 +57,7 @@ def test_existing_wan_and_h3_defaults_are_unchanged() -> None:
     assert not any(config.enable_bucket or config.bucket_no_upscale for config in (wan, h3))
 
 
-def test_saved_qwen21_jobs_keep_their_stored_bucketing(tmp_path: Path) -> None:
+def test_qwen21_defaults_bucket_but_saved_jobs_keep_their_stored_bucketing(tmp_path: Path) -> None:
     client = client_for(tmp_path)
     defaults = client.get("/api/jobs/defaults/qwen21").json()
     assert (defaults["enable_bucket"], defaults["bucket_no_upscale"]) == (True, True)
