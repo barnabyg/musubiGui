@@ -1,5 +1,6 @@
 """Review of Qwen-Image 2.1 Jobs: image datasets only, 32-pixel geometry, single frames and estimates."""
 
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +34,10 @@ def review(workspace: dict[str, Any], datasets: list[str] | None = None, **confi
 
 def dataset_id(workspace: dict[str, Any], family: str) -> str:
     return str(next(item["dataset_id"] for item in workspace["jobs"] if item["family"] == family))
+
+
+def shape_warnings(result: dict[str, Any]) -> list[str]:
+    return [warning for warning in result["warnings"] if "different shape" in warning]
 
 
 def test_the_smoke_job_reviews_cleanly(workspace: dict[str, Any]) -> None:
@@ -89,3 +94,26 @@ def test_disk_estimate_counts_png_samples_and_qwen_latents() -> None:
     assert estimate["caches"] >= 2 * 64 * 64 * 64
     previews = estimate_disk("qwen21", config.model_copy(update={"preview_every": 1, "steps": 2}), [], media_bytes=0)
     assert previews["samples"] == 3 * (4 * 1024 * 1024 + 4096)
+
+
+def test_reshaped_images_recommend_bucketing_not_the_h3_cropping_advice(workspace: dict[str, Any]) -> None:
+    [message] = shape_warnings(review(workspace, width=1024, height=768, enable_bucket=False))
+    assert "crops the overflow from the centre" in message
+    assert "Enable bucketing with no upscaling to keep the whole image" in message
+    assert "H3" not in message and "crop or resize them" not in message
+    assert shape_warnings(review(workspace, width=1024, height=768, enable_bucket=True)) == []
+
+
+def test_bucketing_composes_with_32_pixel_geometry_and_resolution_overrides(workspace: dict[str, Any]) -> None:
+    root = Path(workspace["state"])
+    jobs = JobStore(root)
+    job = jobs.get(next(item["id"] for item in workspace["jobs"] if item["family"] == "qwen21"))
+    entry = job.datasets[0].model_copy(update={"resolution": (832, 1248)})
+    config = job.config.model_copy(update={"enable_bucket": True, "bucket_no_upscale": True})
+    saved = jobs.save(job.id, JobDraft(name=job.name, family="qwen21", datasets=[entry], config=config), 1)
+    result = review_job(root, saved, load_settings(root), fixture_mode=True)
+    assert result["valid"], result["errors"]
+    assert shape_warnings(result) == []
+    native = tomllib.loads(result["dataset_toml"])
+    assert (native["general"]["enable_bucket"], native["general"]["bucket_no_upscale"]) == (True, True)
+    assert native["datasets"][0]["resolution"] == [832, 1248]

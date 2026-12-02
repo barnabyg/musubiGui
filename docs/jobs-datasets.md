@@ -141,6 +141,13 @@ videos, naming it. Training and sample sizes, including per-dataset resolutions,
 multiples of 32, and samples are single PNG images. Frames, frame extraction and
 audio settings do not apply and are hidden.
 
+New Qwen-Image 2.1 drafts turn on **Enable bucketing** and **Do not upscale buckets**.
+Upstream then picks a bucket of about the dataset's training area, in 32-pixel steps, for each image's
+shape, so 2:3 portraits and 3:2 landscapes train whole instead of being centre-cropped to a
+square. Images smaller than that area keep their own size, rounded down to 32 pixels. Saved
+and imported Jobs keep their stored bucketing values. With bucketing off, Review warns about
+each dataset whose images a centre crop would reshape and recommends turning it on.
+
 Choose the model folders from a download of
 [Qwen/Qwen-Image-2.1](https://huggingface.co/Qwen/Qwen-Image-2.1) in Settings: its
 `transformer`, `vae` and `text_encoder` folders. A single BF16 safetensors file also
@@ -186,8 +193,9 @@ extension lists as preflight, so supported PNG images remain image datasets.
 With bucketing off, every image is trained at the job's exact size: the pinned loader scales it
 to cover that size and crops the overflow from the centre (`image_video_dataset.py`). Review
 warns with the number of included images in each dataset that this reshapes, using the size the
-scan recorded, and allows 1% of difference in shape. Enabling bucketing clears the warning, though
-bucketing with H3 images has not been tried on the target PC, so its warning suggests cropping instead.
+scan recorded, and allows 1% of difference in shape. Enabling bucketing clears the warning. The
+Wan and Qwen-Image 2.1 warnings recommend bucketing. Bucketing with H3 images has not been tried on
+the target PC, so the H3 warning suggests cropping instead.
 
 ## Wan frame rates
 
