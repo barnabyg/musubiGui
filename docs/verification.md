@@ -164,7 +164,7 @@ result.
 - Missing Torch in the application environment is expected; the probe imports Torch only
   through the managed training Python.
 - The detect-secrets allowlist marks the public upstream Git revision in `recipe.py`, the
-  public Hub commit and tokenizer file hashes in `wan_tokenizer.py`, the fixed stage-key
+  public Hub commits and tokenizer file hashes in `wan_tokenizer.py` and `qwen21_processor.py`, the fixed stage-key
   digests of made-up inputs in `test_job_datasets.py`, and the fixed digest of made-up H3
   arguments in `test_training_sections.py`. None is a credential; review them if the digest
   inputs change.

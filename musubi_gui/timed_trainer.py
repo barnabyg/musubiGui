@@ -166,17 +166,24 @@ def route_saved_states(train_utils: Any) -> None:
         setattr(train_utils, name, route(getattr(train_utils, name)))
 
 
+# Upstream module and trainer class of each family's pinned recipe.
+TRAINERS = {
+    "wan": ("wan_train_network", "WanNetworkTrainer"),
+    "h3": ("minimax_h3_train_network", "MiniMaxH3NetworkTrainer"),
+    "qwen21": ("qwen_image_21_train_network", "QwenImage21NetworkTrainer"),
+}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--timing-file", type=Path, required=True)
-    parser.add_argument("--family", choices=["wan", "h3"], required=True)
+    parser.add_argument("--family", choices=list(TRAINERS), required=True)
     parser.add_argument("--upstream", required=True)
     options, remaining = parser.parse_known_args()
     os.environ["MUSUBI_RUN_TIMING_FILE"] = str(options.timing_file)
     if importlib.util.find_spec("musubi_tuner") is not None:
-        name = "wan_train_network" if options.family == "wan" else "minimax_h3_train_network"
-        module = importlib.import_module("musubi_tuner." + name)
-        trainer = module.WanNetworkTrainer if options.family == "wan" else module.MiniMaxH3NetworkTrainer
+        name, attribute = TRAINERS[options.family]
+        trainer = getattr(importlib.import_module("musubi_tuner." + name), attribute)
         offset = os.environ.get("MUSUBI_EXPERT_STEP_OFFSET") if options.family == "wan" else None
         # Alternating Wan phases already name saves by cumulative expert step.
         step_offset = int(os.environ.get(ENVIRONMENT) or 0) if offset is None else 0

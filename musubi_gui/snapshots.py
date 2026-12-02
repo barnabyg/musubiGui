@@ -39,8 +39,15 @@ def digest(value: object) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
-def model_identity(path: str) -> dict[str, Any]:
+def model_identity(path: str | Path) -> dict[str, Any]:
+    """A component file's size, time and header, or the same for every file in a model folder."""
     file = Path(path)
+    if file.is_dir():
+        files = sorted(child for child in file.rglob("*") if child.is_file())
+        return {
+            "path": str(file.resolve()),
+            "files": {child.relative_to(file).as_posix(): model_identity(child) | {"path": None} for child in files},
+        }
     stat = file.stat()
     return {
         "path": str(file.resolve()),
@@ -393,9 +400,10 @@ def verify_inputs(run: dict[str, Any]) -> None:
                 )
     if "timestep_sampling" in config:
         parameters = [("--timestep_sampling", config["timestep_sampling"])]
-        if run["job"]["family"] == "wan" and config["timestep_sampling"] in {"shift", "sigmoid"}:
+        tunable = run["job"]["family"] in {"wan", "qwen21"}
+        if tunable and config["timestep_sampling"] in {"shift", "sigmoid", "qwen_shift"}:
             parameters.append(("--sigmoid_scale", str(config.get("sigmoid_scale", 1.0))))
-        if run["job"]["family"] == "wan" and config["timestep_sampling"] == "shift":
+        if tunable and config["timestep_sampling"] == "shift":
             parameters.append(("--discrete_flow_shift", str(config.get("discrete_flow_shift", 3.0))))
         for stage in run.get("stages", []):
             if stage["name"] == "train":

@@ -10,6 +10,7 @@ import {
 } from './currentTraining';
 import { jobFields } from './jobFields';
 import { jobMedia } from './jobMedia';
+import { type Family, familyNames } from './families';
 import type {
   ConversionPreview,
   DatasetOption,
@@ -298,13 +299,13 @@ export function useJobEditor({
     !media.imageOnly,
     current.resume ? (current.info ?? null) : null,
   );
-  async function create(family: 'wan' | 'h3') {
+  async function create(family: Family) {
     if (dirty && !(await confirmDiscard('create a new draft'))) return;
     await perform(async () => {
       const taken = new Set(
         [...(await reloadJobs()), ...archived].map((item) => item.name),
       );
-      const base = family === 'wan' ? 'New Wan job' : 'New H3 job';
+      const base = `New ${familyNames[family]} job`;
       let name = base;
       for (let number = 2; taken.has(name); number += 1)
         name = `${base} ${number}`;
@@ -599,11 +600,11 @@ export function useJobEditor({
       setStatus('Preset applied as a new revision');
     });
   }
-  async function convert() {
+  async function convert(family: Family) {
     if (!job || dirty) return;
     const send = (confirmed: boolean) =>
       request<Job | ConversionPreview>(`/api/jobs/${job.id}/convert`, 'POST', {
-        family: job.family === 'wan' ? 'h3' : 'wan',
+        family,
         revision: job.revision,
         confirmed,
       });

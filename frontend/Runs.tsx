@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { apiClient } from './api';
 import { RunSamples, RunWarnings, useRunOutputs } from './Outputs';
+import { ComfyUIExport } from './ComfyUIExport';
 import { formatRoute } from './route';
 import { confirmDelete, RunActions } from './RunActions';
 import { RunBadge } from './RunBadge';
@@ -284,6 +285,7 @@ export function Runs({
                     estimate={current?.run_estimate}
                   />
                 </section>
+                {showFiles && <ComfyUIExport outputs={outputs} />}
                 {segments.length > 1 && (
                   <RunSegments
                     runId={run.id}

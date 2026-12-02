@@ -75,3 +75,24 @@ def test_diagnostics_expose_missing_or_broken_h3_acceleration(
     check = next(row for row in diagnostics(Settings())["checks"] if row["name"] == "Triton")
     assert check["status"] == expected
     assert ("Update to the supported version" if expected == "error" else version) in check["message"]
+
+
+def test_qwen21_components_may_be_model_folders_but_other_components_may_not(tmp_path: Path) -> None:
+    root = tmp_path / "models"
+    for name in ["transformer", "text_encoder", "vae", "wan_vae"]:
+        (root / name).mkdir(parents=True)
+    settings = Settings(
+        model_roots=[str(root)],
+        models={
+            "qwen21_dit": str(root / "transformer"),
+            "qwen21_text": str(root / "text_encoder"),
+            "qwen21_vae": str(root / "vae"),
+            "qwen21_missing": str(root / "absent"),
+            "wan_vae": str(root / "wan_vae"),
+        },
+    )
+    errors = {check["name"] for check in diagnostics(settings)["checks"] if check["status"] == "error"}
+    assert not errors & {"qwen21_dit", "qwen21_text", "qwen21_vae"}
+    assert {"qwen21_missing", "wan_vae"} <= errors
+    processor = next(check for check in diagnostics(settings)["checks"] if check["name"] == "Qwen-Image 2.1 processor")
+    assert processor["status"] == "warning" and "first Qwen-Image 2.1 Run downloads it" in processor["message"]

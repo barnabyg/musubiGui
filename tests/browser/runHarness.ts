@@ -37,6 +37,7 @@ export async function runWorkspace(
     freeBytes?: number;
     previewImages?: boolean;
     datasetMedia?: boolean;
+    qwen21?: boolean;
   } = {},
 ) {
   const parent = await mkdtemp(path.join(tmpdir(), 'musubi-runs-'));
@@ -50,6 +51,7 @@ export async function runWorkspace(
     '--skip-library-scan',
     ...(options.previewImages ? ['--preview-images'] : []),
     ...(options.datasetMedia ? ['--dataset-media'] : []),
+    ...(options.qwen21 ? ['--qwen21'] : []),
   ]);
   const manifest = JSON.parse(
     await readFile(path.join(fixture, 'acceptance.json'), 'utf8'),

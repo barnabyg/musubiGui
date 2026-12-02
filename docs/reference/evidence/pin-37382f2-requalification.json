@@ -1,0 +1,212 @@
+{
+  "version": 1,
+  "date": "2026-12-01",
+  "scenario": "Re-qualify Wan and H3 after moving the pin from f8a1b03 to 37382f2 (Qwen-Image 2.1 support): both reference scenarios, then Save and stop and resume from the saved state on the GPU (#241)",
+  "gpu_evidence": true,
+  "status": "passed",
+  "previous_upstream": "f8a1b03",
+  "upstream_revision": "37382f2018e62b67b719e740307af940fffaa0c9",
+  "hardware": {
+    "gpu": "NVIDIA GeForce RTX 3090",
+    "host_ram_gb": 96,
+    "os": "Windows 11",
+    "gpu_power_note": "The owner's GPU power limit and fan profile were left unchanged."
+  },
+  "environment": {
+    "python": "3.12.10",
+    "cuda": "13.0"
+  },
+  "reference_scenarios": {
+    "wan": {
+      "status": "scenario_passed",
+      "support_gate": "passed",
+      "upstream_revision": "37382f2018e62b67b719e740307af940fffaa0c9",
+      "started_utc": "2026-12-01T21:08:05.970995+00:00",
+      "finished_utc": "2026-12-01T21:11:52.139138+00:00",
+      "stages": [
+        {
+          "name": "fixture",
+          "exit_code": 0,
+          "elapsed_seconds": 0.562,
+          "peak_device_vram_bytes": 933232640,
+          "peak_process_tree_rss_bytes": 6225920
+        },
+        {
+          "name": "latent_cache",
+          "exit_code": 0,
+          "elapsed_seconds": 16.797,
+          "peak_device_vram_bytes": 2542796800,
+          "peak_process_tree_rss_bytes": 1751367680
+        },
+        {
+          "name": "text_cache",
+          "exit_code": 0,
+          "elapsed_seconds": 27.25,
+          "peak_device_vram_bytes": 9018802176,
+          "peak_process_tree_rss_bytes": 12514000896
+        },
+        {
+          "name": "train",
+          "exit_code": 0,
+          "elapsed_seconds": 66.266,
+          "peak_device_vram_bytes": 7429160960,
+          "peak_process_tree_rss_bytes": 18241798144
+        },
+        {
+          "name": "generate",
+          "exit_code": 0,
+          "elapsed_seconds": 112.641,
+          "peak_device_vram_bytes": 9027190784,
+          "peak_process_tree_rss_bytes": 20611649536
+        },
+        {
+          "name": "inspect_sample",
+          "exit_code": 0,
+          "elapsed_seconds": 0.562,
+          "peak_device_vram_bytes": 941621248,
+          "peak_process_tree_rss_bytes": 6225920
+        }
+      ],
+      "media": {
+        "video_frames": 17,
+        "audio_samples": 0
+      }
+    },
+    "h3": {
+      "status": "scenario_passed",
+      "support_gate": "passed",
+      "upstream_revision": "37382f2018e62b67b719e740307af940fffaa0c9",
+      "started_utc": "2026-12-01T21:11:52.852530+00:00",
+      "finished_utc": "2026-12-01T21:15:08.651719+00:00",
+      "stages": [
+        {
+          "name": "fixture",
+          "exit_code": 0,
+          "elapsed_seconds": 0.562,
+          "peak_device_vram_bytes": 941621248,
+          "peak_process_tree_rss_bytes": 6221824
+        },
+        {
+          "name": "latent_cache",
+          "exit_code": 0,
+          "elapsed_seconds": 20.969,
+          "peak_device_vram_bytes": 7341080576,
+          "peak_process_tree_rss_bytes": 1382957056
+        },
+        {
+          "name": "text_cache",
+          "exit_code": 0,
+          "elapsed_seconds": 43.687,
+          "peak_device_vram_bytes": 4530896896,
+          "peak_process_tree_rss_bytes": 30740774912
+        },
+        {
+          "name": "train",
+          "exit_code": 0,
+          "elapsed_seconds": 71.282,
+          "peak_device_vram_bytes": 11157897216,
+          "peak_process_tree_rss_bytes": 22342078464
+        },
+        {
+          "name": "generate",
+          "exit_code": 0,
+          "elapsed_seconds": 56.14,
+          "peak_device_vram_bytes": 7194279936,
+          "peak_process_tree_rss_bytes": 36196720640
+        },
+        {
+          "name": "inspect_sample",
+          "exit_code": 0,
+          "elapsed_seconds": 0.563,
+          "peak_device_vram_bytes": 941621248,
+          "peak_process_tree_rss_bytes": 4243456
+        }
+      ],
+      "media": {
+        "video_frames": 124,
+        "audio_samples": 165888
+      }
+    }
+  },
+  "method": {
+    "reference": "python -m musubi_gui.reference wan|h3 --stage-timeout 900 with the owner's model settings, read only.",
+    "resume": "Isolated GPU acceptance workspace (musubi_gui.acceptance --mode gpu --prepare-only --wan-paired). Through RunService: H3 acceptance 1 at 6 steps saving every 2, and alternating Wan acceptance 1 at 4 steps per expert with an interval of 1, both saving state with samples off. Save and stop once training reached a step, then restore the newest valid state to the original total."
+  },
+  "resume": {
+    "h3": {
+      "family": "h3",
+      "stop": {
+        "stop_kind": "save",
+        "controls": [
+          {
+            "action": "save_and_stop",
+            "requested": "2026-12-01T21:17:27.556285+00:00",
+            "handled": "2026-12-01T21:17:39.216604+00:00",
+            "step": 2
+          }
+        ],
+        "states": [["H3-acceptance-1-r2-step00000002-state", 2, 2]]
+      },
+      "resume": {
+        "segment": {
+          "target_steps": 6,
+          "step_offset": 2,
+          "additional_steps": 4,
+          "counter_resets": false,
+          "data_position_restored": false,
+          "optimizer_step_before": 2
+        },
+        "checkpoints": [
+          "H3-acceptance-1-r2-step00000004.safetensors",
+          "H3-acceptance-1-r2.safetensors"
+        ],
+        "status": "completed"
+      },
+      "elapsed_seconds": 201.9
+    },
+    "wan": {
+      "family": "wan",
+      "stop": {
+        "stop_kind": "save",
+        "controls": [
+          {
+            "action": "save_and_stop",
+            "requested": "2026-12-01T21:21:45.944936+00:00",
+            "handled": "2026-12-01T21:22:22.414456+00:00",
+            "step": 2
+          }
+        ],
+        "states": [
+          ["Paired recovery: low 1 / high 0", 1, 1],
+          ["Paired step 1", 2, 1],
+          ["Paired recovery: low 2 / high 1", 3, 2]
+        ]
+      },
+      "resume": {
+        "segment": {
+          "target_steps": 4,
+          "step_offset": 2,
+          "additional_steps": 2,
+          "counter_resets": false,
+          "data_position_restored": false,
+          "schedule_start": 3,
+          "optimizer_step_before": 3
+        },
+        "checkpoints": [
+          "WAN-acceptance-1-r2-high-step00000004.safetensors",
+          "WAN-acceptance-1-r2-low-step00000002.safetensors",
+          "WAN-acceptance-1-r2-low-step00000003.safetensors",
+          "WAN-acceptance-1-r2-low-step00000004.safetensors"
+        ],
+        "status": "completed"
+      },
+      "elapsed_seconds": 400.6
+    }
+  },
+  "checks": [
+    "Both reference scenarios passed with a decodable sample, H3 with audio.",
+    "Save and stop handled at step 2 for both families, leaving a valid restorable state.",
+    "Each resumed segment continued the step numbering from its saved state and completed with step-numbered and final checkpoints."
+  ],
+  "limits": "Short execution scenarios on synthetic media; they establish that the shared upstream changes did not break execution, stop and resume, not learning quality."
+}

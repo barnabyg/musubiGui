@@ -99,7 +99,8 @@ direction and large runs are normal. A Run that needs tens of GB does not warn w
 space is free.
 
 The estimate uses sizes measured on the target PC
-([Wan](reference/wan.md#measured-disk-use), [H3](reference/h3.md#measured-disk-use)):
+([Wan](reference/wan.md#measured-disk-use), [H3](reference/h3.md#measured-disk-use),
+[Qwen-Image 2.1](reference/qwen21.md#measurements)):
 
 - Checkpoints are linear in rank for each model. Each saved state is 3.0014 times its
   checkpoint.

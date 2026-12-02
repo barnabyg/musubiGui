@@ -1,4 +1,5 @@
 import type { ItemView } from './route';
+import type { Family } from './families';
 export type JobConfig = {
   recipe: string;
   expert_interval: number;
@@ -20,7 +21,7 @@ export type JobConfig = {
   alpha: number;
   learning_rate: number;
   optimizer: 'AdamW' | 'AdamW8bit';
-  timestep_sampling: 'shift' | 'sigmoid' | 'uniform';
+  timestep_sampling: 'shift' | 'sigmoid' | 'uniform' | 'qwen_shift';
   sigmoid_scale: number;
   discrete_flow_shift: number;
   steps: number;
@@ -54,7 +55,7 @@ export type Job = {
   id: string;
   revision: number;
   name: string;
-  family: 'wan' | 'h3';
+  family: Family;
   datasets: JobDataset[];
   config: JobConfig;
 };

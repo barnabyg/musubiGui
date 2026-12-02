@@ -14,6 +14,8 @@ if TYPE_CHECKING:
 def timestep_range_policy(job: "Job") -> Literal["original", "bounded", "shared-av"]:
     if job.family == "h3":
         return "shared-av"
+    if job.family == "qwen21":
+        return "original"
     config = job.config
     return (
         "original"

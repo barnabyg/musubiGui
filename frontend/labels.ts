@@ -8,6 +8,9 @@ export const componentLabels: Record<string, string> = {
   h3_video_vae: 'H3 video VAE',
   h3_audio_vae: 'H3 audio VAE',
   h3_text: 'H3 Qwen text encoder',
+  qwen21_dit: 'Qwen-Image 2.1 DiT',
+  qwen21_vae: 'Qwen-Image 2.1 VAE',
+  qwen21_text: 'Qwen-Image 2.1 Qwen3-VL text encoder',
 };
 
 export function plural(count: number, noun: string) {

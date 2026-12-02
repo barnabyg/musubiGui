@@ -8,7 +8,7 @@ from typing import Any
 from musubi_gui.settings import Settings
 
 # Public upstream Git revision; review the allowlist whenever this recipe pin changes.
-UPSTREAM = "f8a1b03794a49239a3539015075f5123d6c07d66"  # pragma: allowlist secret
+UPSTREAM = "37382f2018e62b67b719e740307af940fffaa0c9"  # pragma: allowlist secret
 CAPTION = "A red square moves across a blue background."
 
 

@@ -88,7 +88,9 @@ export function JobEssentials({
           Images train as single frames.{' '}
           {job.family === 'h3'
             ? 'H3 image training is experimental; using the result for video is unvalidated.'
-            : 'You can add a video dataset to train on images and videos together.'}
+            : job.family === 'qwen21'
+              ? 'Qwen-Image 2.1 trains on images only; upstream marks it experimental.'
+              : 'You can add a video dataset to train on images and videos together.'}
         </p>
       )}
       {fields.number(

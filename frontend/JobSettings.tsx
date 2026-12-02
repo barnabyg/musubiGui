@@ -4,6 +4,13 @@ import type { RefObject } from 'react';
 import { JobDatasets } from './JobDatasets';
 import { JobDatasetResolutions } from './JobDatasetResolutions';
 import { componentLabels } from './labels';
+import {
+  familyComponents,
+  familyNames,
+  folderComponents,
+  geometryStep,
+  maxBlocksToSwap,
+} from './families';
 import type { JobFields } from './jobFields';
 import { fieldId } from './jobRules';
 import type {
@@ -119,6 +126,10 @@ export function JobIdentity({
                 Wan alternating low/high experts · T2V A14B
               </option>
             </>
+          ) : job.family === 'qwen21' ? (
+            <option value="text-to-image">
+              Qwen-Image 2.1 text-to-image LoRA
+            </option>
           ) : (
             <option value="guidance-loss">H3 guidance loss · T2VA</option>
           )}
@@ -140,6 +151,12 @@ export function JobIdentity({
                 Optimizer state saving will be enabled.
               </>
             )
+          ) : job.family === 'qwen21' ? (
+            <>
+              Trains a LoRA on captioned images with the dedicated Qwen-Image
+              2.1 scripts. Upstream marks this architecture experimental.
+              Editing with control images is not supported yet.
+            </>
           ) : (
             <>
               Released FL2VA base used for the T2VA task, joint video/audio
@@ -161,10 +178,7 @@ export function JobIdentity({
         <p>
           <HelpLink topic="Model paths" />
         </p>
-        {(job.family === 'wan'
-          ? ['wan_low', 'wan_high', 'wan_vae', 'wan_t5']
-          : ['h3_dit', 'h3_video_vae', 'h3_audio_vae', 'h3_text']
-        ).map((key) => (
+        {familyComponents[job.family].map((key) => (
           <PathField
             key={key}
             label={componentLabels[key]}
@@ -174,9 +188,11 @@ export function JobIdentity({
                 ? 'Job override'
                 : models[key]
                   ? 'Inherited from Settings'
-                  : 'Choose a file here or set the default in Settings.'
+                  : folderComponents.has(key)
+                    ? 'Choose the model folder here or set the default in Settings.'
+                    : 'Choose a file here or set the default in Settings.'
             }
-            kind="file"
+            kind={folderComponents.has(key) ? 'folder' : 'file'}
             roots={modelRoots}
             disabled={busy}
             inheritedValue={models[key]}
@@ -248,12 +264,11 @@ export function JobControls({
           {number('Dataset batch size', 'batch_size')}
         </div>
         <p className="hint">
-          {job.family === 'wan'
-            ? 'Wan width and height require multiples of 16.'
-            : 'H3 width and height require multiples of 32.'}{' '}
-          {(!media.imageOnly ||
-            job.config.sample_enabled ||
-            job.config.preview_every > 0) &&
+          {`${familyNames[job.family]} width and height require multiples of ${geometryStep[job.family]}.`}{' '}
+          {job.family !== 'qwen21' &&
+            (!media.imageOnly ||
+              job.config.sample_enabled ||
+              job.config.preview_every > 0) &&
             (job.family === 'wan'
               ? 'Videos and samples require 4*n+1 frames; 33 frames is measured on the target PC. '
               : 'Videos and samples require 17*n+5 frames between 124 and 345; 124 frames is measured on the target PC. ')}
@@ -371,10 +386,24 @@ export function JobControls({
           'blocks_to_swap',
           job.family === 'wan'
             ? '0–38 of 40 blocks; 36 is the reference default.'
-            : '0–48 of 50 blocks; 48 is the reference default and upstream rejects 49. H2D-only swapping is required.',
+            : job.family === 'qwen21'
+              ? `0–${maxBlocksToSwap.qwen21} of 32 blocks; upstream rejects 32. Fewer swapped blocks train faster but use more GPU memory.`
+              : '0–48 of 50 blocks; 48 is the reference default and upstream rejects 49. H2D-only swapping is required.',
         )}
         {toggle('Gradient checkpointing', 'gradient_checkpointing')}
-        {job.family === 'wan' ? (
+        {job.family === 'qwen21' ? (
+          <>
+            {toggle(
+              'Runtime FP8 scaling',
+              'fp8_scaled',
+              'Loads the BF16 DiT as scaled FP8, roughly halving its GPU memory. Turn off to train in BF16.',
+            )}
+            {job.config.block_swap_h2d_only &&
+              toggle('H2D-only block swapping', 'block_swap_h2d_only')}
+            {job.config.offload_inactive_dit &&
+              toggle('Offload inactive DiT', 'offload_inactive_dit')}
+          </>
+        ) : job.family === 'wan' ? (
           <>
             {toggle(
               'Runtime FP8 scaling',
@@ -489,8 +518,11 @@ export function JobTrainingControls({
             )
           }
         >
-          {job.family === 'wan' && <option value="shift">Shift</option>}
-          {job.family === 'wan' && <option value="sigmoid">Sigmoid</option>}
+          {job.family === 'qwen21' && (
+            <option value="qwen_shift">Qwen shift</option>
+          )}
+          {job.family !== 'h3' && <option value="shift">Shift</option>}
+          {job.family !== 'h3' && <option value="sigmoid">Sigmoid</option>}
           <option value="uniform">Uniform</option>
           {job.family === 'h3' &&
             job.config.timestep_sampling !== 'uniform' && (
@@ -503,14 +535,24 @@ export function JobTrainingControls({
         <small>
           {job.family === 'h3'
             ? 'The pinned H3 trainer supports Uniform only, sharing one base draw between video and audio.'
-            : job.config.timestep_sampling === 'uniform'
-              ? 'Equal probability across the active expert’s timestep range.'
-              : job.config.timestep_sampling === 'sigmoid'
-                ? 'Concentrates draws around the middle of the active expert’s range. Scale controls the spread.'
-                : 'Shifts a sigmoid distribution toward noisier timesteps. The default shift 3 and scale 1 preserve the original recipe.'}
+            : job.config.timestep_sampling === 'qwen_shift'
+              ? 'Shifts a sigmoid distribution by the image size, as Qwen-Image does: larger images favour noisier timesteps.'
+              : job.family === 'qwen21' &&
+                  job.config.timestep_sampling === 'uniform'
+                ? 'Equal probability across all timesteps.'
+                : job.family === 'qwen21' &&
+                    job.config.timestep_sampling === 'sigmoid'
+                  ? 'Concentrates draws around the middle timesteps. Scale controls the spread.'
+                  : job.family === 'qwen21'
+                    ? 'Shifts a sigmoid distribution toward noisier timesteps by a fixed flow shift.'
+                    : job.config.timestep_sampling === 'uniform'
+                      ? 'Equal probability across the active expert’s timestep range.'
+                      : job.config.timestep_sampling === 'sigmoid'
+                        ? 'Concentrates draws around the middle of the active expert’s range. Scale controls the spread.'
+                        : 'Shifts a sigmoid distribution toward noisier timesteps. The default shift 3 and scale 1 preserve the original recipe.'}
         </small>
       </label>
-      {job.family === 'wan' && job.config.timestep_sampling !== 'uniform' && (
+      {job.family !== 'h3' && job.config.timestep_sampling !== 'uniform' && (
         <div className="number-row">
           {number(
             'Sigmoid scale',

@@ -15,13 +15,36 @@ from typing import Any
 
 import psutil
 
+from musubi_gui import qwen21_processor
 from musubi_gui.diagnostics import training_environment, upstream_revision
+from musubi_gui.families import FAMILIES
 from musubi_gui.h3 import h3_stages, validate_h3
+from musubi_gui.qwen21 import qwen21_stages, validate_qwen21
 from musubi_gui.recipe import UPSTREAM, Stage, python_args, reference_environment
 from musubi_gui.redaction import redact
 from musubi_gui.safetensors_file import safetensors_header
 from musubi_gui.settings import Settings, atomic_json, managed_settings, validate_paths, within_root
 from musubi_gui.wan import validate_wan, wan_stages
+
+VALIDATORS = {"wan": validate_wan, "h3": validate_h3, "qwen21": validate_qwen21}
+STAGES = {"wan": wan_stages, "h3": h3_stages, "qwen21": qwen21_stages}
+
+
+def model_identity(path: Path) -> dict[str, Any]:
+    """Size and safetensors header digest of a component file, or of a model folder's files."""
+    files = sorted(file for file in path.rglob("*") if file.is_file()) if path.is_dir() else [path]
+    headers = [file for file in files if file.suffix == ".safetensors"]
+    return {
+        "path": str(path),
+        "bytes": sum(file.stat().st_size for file in files),
+        "header_sha256": hashlib.sha256(
+            json.dumps([safetensors_header(file) for file in headers], sort_keys=True).encode()
+        ).hexdigest()
+        if path.is_dir() and headers
+        else hashlib.sha256(json.dumps(safetensors_header(path), sort_keys=True).encode()).hexdigest()
+        if path.suffix == ".safetensors"
+        else None,
+    }
 
 
 def stop_tree(process: subprocess.Popen[str]) -> None:
@@ -40,8 +63,12 @@ def stop_tree(process: subprocess.Popen[str]) -> None:
     psutil.wait_procs(tree, timeout=15)
 
 
-def stage_run(stage: Stage, settings: Settings, run: Path, cache: Path, timeout: int) -> dict[str, Any]:
+def stage_run(
+    stage: Stage, settings: Settings, run: Path, cache: Path, timeout: int, *, offline: bool = False
+) -> dict[str, Any]:
     env = reference_environment(cache)
+    if offline:
+        env["HF_HUB_OFFLINE"] = "1"
     start = time.monotonic()
     free_before = shutil.disk_usage(cache).free
     # B603: stages are fixed CLI argument arrays; only paths come from validated local settings.
@@ -126,6 +153,12 @@ def dataset_config(run: Path, cache: Path, family: str) -> None:
     def quote(path: Path) -> str:
         return json.dumps(path.as_posix(), ensure_ascii=False)
 
+    if family == "qwen21":
+        (run / "dataset.toml").write_text(
+            f'[general]\nresolution = [512, 512]\nbatch_size = 1\nenable_bucket = false\n\n[[datasets]]\nimage_directory = {quote(run / "fixture")}\ncache_directory = {quote(cache / "dataset")}\ncaption_extension = ".txt"\n',
+            encoding="utf-8",
+        )
+        return
     frames = 17 if family == "wan" else 124
     (run / "dataset.toml").write_text(
         f'[general]\nresolution = [256, 256]\nbatch_size = 1\nenable_bucket = false\n\n[[datasets]]\nvideo_directory = {quote(run / "fixture")}\ncache_directory = {quote(cache / "dataset")}\ncaption_extension = ".txt"\ntarget_frames = [{frames}]\nframe_extraction = "head"\n',
@@ -158,7 +191,7 @@ def execute(family: str, settings: Settings, plan_only: bool, timeout: int) -> t
     evidence_path = run / "evidence.json"
     atomic_json(evidence_path, evidence)
     try:
-        evidence["blockers"].extend(validate_wan(settings) if family == "wan" else validate_h3(settings))
+        evidence["blockers"].extend(VALIDATORS[family](settings))
         try:
             evidence["environment"] = training_environment(settings, reference_environment(cache))
         except ValueError as error:
@@ -180,28 +213,26 @@ def execute(family: str, settings: Settings, plan_only: bool, timeout: int) -> t
         if "3090" not in evidence["environment"].get("gpu", {}).get("name", ""):
             raise ValueError("Target qualification requires the RTX 3090.")
         evidence["models"] = {
-            name: {
-                "path": value,
-                "bytes": Path(value).stat().st_size,
-                "header_sha256": hashlib.sha256(
-                    json.dumps(safetensors_header(Path(value)), sort_keys=True).encode()
-                ).hexdigest()
-                if value.endswith(".safetensors")
-                else None,
-            }
+            name: model_identity(Path(value))
             for name, value in settings.models.items()
-            if name.startswith("wan_" if family == "wan" else "h3_") and value
+            if name.startswith(family + "_") and value
         }
         dataset_config(run, cache, family)
-        stages = wan_stages(settings, run, cache) if family == "wan" else h3_stages(settings, run, cache)
+        stages = STAGES[family](settings, run, cache)
         evidence["plan"] = [{"name": stage.name, "args": stage.args} for stage in stages]
         evidence["cache_root"] = str(cache)
         if plan_only:
             evidence["status"] = "plan_only"
             return 0, evidence_path
+        offline = family == "qwen21" and qwen21_processor.seed_run(
+            qwen21_processor.shared_directory(settings.cache_root),
+            cache,
+            qwen21_processor.model_processor(settings.models.get("qwen21_text", "")),
+        )
+        evidence["hub_offline"] = offline
         evidence["status"] = "running"
         for stage in stages:
-            measurement = stage_run(stage, settings, run, cache, timeout)
+            measurement = stage_run(stage, settings, run, cache, timeout, offline=offline)
             evidence["stages"].append(measurement)
             atomic_json(evidence_path, evidence)
             if measurement["exit_code"] != 0 or measurement["termination"]:
@@ -217,9 +248,9 @@ def execute(family: str, settings: Settings, plan_only: bool, timeout: int) -> t
                     )
                 evidence["audio_supervision_fraction"] = float(fraction.group(1))
         checkpoint = run / "checkpoints" / f"{family}-reference.safetensors"
-        samples = sorted((run / "samples").glob("*.mp4"))
+        samples = sorted((run / "samples").glob("*.png" if family == "qwen21" else "*.mp4"))
         if not checkpoint.is_file() or not samples:
-            raise ValueError("The scenario exited without the expected final checkpoint and MP4 sample.")
+            raise ValueError("The scenario exited without the expected final checkpoint and sample.")
         inspect_stage = Stage(
             "inspect_sample",
             [*python_args(settings), str(Path(__file__).with_name("fixture.py")), "inspect", str(samples[0])],
@@ -230,8 +261,8 @@ def execute(family: str, settings: Settings, plan_only: bool, timeout: int) -> t
         media: dict[str, Any] = next(
             (json.loads(line.removeprefix("MUSUBI_MEDIA=")) for line in lines if line.startswith("MUSUBI_MEDIA=")), {}
         )
-        if result["exit_code"] or not media.get("video_frames"):
-            raise ValueError("Generated video did not decode; this run does not establish playable output.")
+        if result["exit_code"] or not (media.get("video_frames") or media.get("width")):
+            raise ValueError("Generated sample did not decode; this run does not establish playable output.")
         if family == "h3" and not media.get("audio_samples"):
             raise ValueError("H3 generated sample has no decodable audio; T2VA support remains unresolved.")
         evidence.update(status="scenario_passed", checkpoint=str(checkpoint), sample=str(samples[0]), media=media)
@@ -260,7 +291,7 @@ def execute(family: str, settings: Settings, plan_only: bool, timeout: int) -> t
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("family", choices=["wan", "h3"])
+    parser.add_argument("family", choices=list(FAMILIES))
     parser.add_argument("--settings", type=Path, default=Path(".state/settings.json"))
     parser.add_argument("--plan-only", action="store_true")
     parser.add_argument("--stage-timeout", type=int, default=3600)

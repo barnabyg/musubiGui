@@ -48,6 +48,7 @@ test('the action bar stays visible, identity comes first and rare actions are in
     await expect(items).toHaveText([
       'Duplicate job',
       'Change model to H3 T2VA',
+      'Change model to Qwen-Image 2.1 T2I',
       'Archive job',
       'Delete job',
       'Import / export configuration',

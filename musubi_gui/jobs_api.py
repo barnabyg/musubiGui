@@ -3,11 +3,12 @@
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Iterator, Literal
+from typing import Any, Iterator
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict
 
+from musubi_gui.families import Family
 from musubi_gui.job_models import (
     Conversion,
     Job,
@@ -80,7 +81,7 @@ def jobs_router(root: Path, *, fixture_mode: bool = False) -> APIRouter:
             return store.summaries()
 
     @router.get("/defaults/{family}")
-    def get_defaults(family: Literal["wan", "h3"]) -> JobConfig:
+    def get_defaults(family: Family) -> JobConfig:
         return default_config(family)
 
     @router.get("/presets")

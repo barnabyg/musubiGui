@@ -1,5 +1,6 @@
 import type { ReactNode, RefObject } from 'react';
 import { ActionMenu } from './ActionMenu';
+import { type Family, families, familyModels } from './families';
 import {
   hasActiveWork,
   hasEndedTraining,
@@ -51,7 +52,7 @@ export function JobActionBar({
   prepare: () => Promise<void>;
   start: () => Promise<void>;
   duplicate: () => Promise<void>;
-  convert: () => Promise<void>;
+  convert: (family: Family) => Promise<void>;
   archive: () => Promise<void>;
   deleteJob: (target: Job) => Promise<void>;
   setTransferOpen: (open: boolean) => void;
@@ -148,11 +149,13 @@ export function JobActionBar({
               disabled: !job || dirty,
               onSelect: () => void duplicate(),
             },
-            {
-              label: `Change model to ${job?.family === 'h3' ? 'Wan T2V' : 'H3 T2VA'}`,
-              disabled: !job || dirty,
-              onSelect: () => void convert(),
-            },
+            ...families
+              .filter((family) => family !== job?.family)
+              .map((family) => ({
+                label: `Change model to ${familyModels[family]}`,
+                disabled: !job || dirty,
+                onSelect: () => void convert(family),
+              })),
             {
               label: 'Archive job',
               disabled: !job || dirty,

@@ -24,6 +24,7 @@ import { Jobs } from './Jobs';
 import { Runs } from './Runs';
 import { Datasets } from './Datasets';
 import { componentLabels } from './labels';
+import { folderComponents } from './families';
 import { PathField, RootsField } from './PathField';
 import {
   formatRoute,
@@ -554,7 +555,8 @@ function App() {
                   )}
                   <details>
                     <summary>
-                      Model component paths <span>Wan 2.2 · MiniMax H3</span>
+                      Model component paths{' '}
+                      <span>Wan 2.2 · MiniMax H3 · Qwen-Image 2.1</span>
                     </summary>
                     <div className="columns">
                       {Object.entries(componentLabels).map(([key, label]) => (
@@ -562,7 +564,7 @@ function App() {
                           key={key}
                           inputId={`settings-${key}`}
                           label={label}
-                          kind="file"
+                          kind={folderComponents.has(key) ? 'folder' : 'file'}
                           roots={rootLines(rootText.model_roots)}
                           disabled={busy || appUpdating}
                           value={settings.models[key] ?? ''}

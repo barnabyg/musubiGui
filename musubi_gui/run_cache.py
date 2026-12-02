@@ -1,9 +1,10 @@
-"""Preparation caches: verified artifacts, reuse from compatible Runs and the shared Wan tokenizer."""
+"""Preparation caches: verified artifacts, reuse from compatible Runs, and shared Wan and Qwen tokenizers."""
 
 import shutil
 from pathlib import Path
 from typing import Any
 
+from musubi_gui import qwen21_processor
 from musubi_gui.run_store import RunStore
 from musubi_gui.snapshots import digest_file
 from musubi_gui.wan_tokenizer import publish_shared, seed_run, shared_directory
@@ -140,6 +141,29 @@ def seed_wan_tokenizer(run: dict[str, Any]) -> bool:
     except OSError:
         # The stage can still download the tokenizer itself.
         return False
+
+
+def seed_qwen21_processor(run: dict[str, Any]) -> bool:
+    cache_root = run["settings"].get("cache_root")
+    if run["job"]["family"] != "qwen21" or not cache_root:
+        return False
+    model = qwen21_processor.model_processor(run["settings"].get("models", {}).get("qwen21_text", ""))
+    try:
+        return qwen21_processor.seed_run(qwen21_processor.shared_directory(cache_root), Path(run["cache"]), model)
+    except OSError:
+        # The stage can still download the processor itself.
+        return False
+
+
+def share_qwen21_processor(run: dict[str, Any]) -> None:
+    cache_root = run["settings"].get("cache_root")
+    if run["job"]["family"] != "qwen21" or not cache_root:
+        return
+    try:
+        qwen21_processor.publish_shared(Path(run["cache"]), qwen21_processor.shared_directory(cache_root))
+    except OSError:
+        # Sharing only saves a later download; it never fails a stage that succeeded.
+        return
 
 
 def share_wan_tokenizer(run: dict[str, Any]) -> None:

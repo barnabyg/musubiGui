@@ -15,8 +15,19 @@ The Run creates subfolders as it needs them.
 | `state/`   | Optimizer and training states used to resume                         |
 | `config/`  | Frozen inputs, dataset configuration, preview prompts and provenance |
 | `logs/`    | Stage logs, timing and performance reports, and training bookkeeping |
+| `comfyui/` | ComfyUI copies of Qwen-Image 2.1 LoRAs, made on request              |
 
 Retries and resumed segments use the same layout.
+
+## Qwen-Image 2.1 LoRAs in ComfyUI
+
+ComfyUI fuses two Qwen-Image 2.1 MLP layers and skips their modules in a LoRA saved with
+Musubi's keys. Run Overview lists a Qwen-Image 2.1 Run's LoRAs under **ComfyUI LoRAs**.
+**Convert for ComfyUI** runs the pinned upstream `convert_lora.py` to write a copy with
+Diffusers keys to `comfyui/<name>-comfyui.safetensors`, then offers it for download. The
+original LoRA is unchanged and stays the one Musubi uses for samples and resume. Converting
+again reuses the copy unless the LoRA was written since. Checkpoint retention and
+deduplication don't read the `comfyui` folder; deleting the Run removes it.
 
 On **Samples**, select a generated image, video or audio file to view it, inspect its
 metadata or download it. Files the browser cannot preview still offer a download.

@@ -20,9 +20,9 @@ from musubi_gui.settings import load_settings
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=")
 
 
-def acceptance_workspace(tmp_path: Path) -> dict[str, Any]:
+def acceptance_workspace(tmp_path: Path, *, qwen21: bool = False) -> dict[str, Any]:
     """A fixture workspace without the mixed-media library scan, which no pytest test reads."""
-    return prepare(tmp_path / "acceptance", "fixture", None, scan_library=False)
+    return prepare(tmp_path / "acceptance", "fixture", None, scan_library=False, qwen21=qwen21)
 
 
 def instant_steps(root: Path) -> None:

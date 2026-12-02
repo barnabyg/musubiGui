@@ -1,4 +1,6 @@
 import { HelpLink } from './Help';
+import { Fragment } from 'react';
+import { families, familyNames } from './families';
 import { ArrowLeft } from 'lucide-react';
 import { JobSection, JobSectionContext } from './JobSection';
 import { JobActionBar } from './JobActionBar';
@@ -85,12 +87,13 @@ export function Jobs(props: JobsProps) {
         </p>
         {!job && (
           <>
-            <button disabled={busy} onClick={() => void create('wan')}>
-              New Wan job
-            </button>{' '}
-            <button disabled={busy} onClick={() => void create('h3')}>
-              New H3 job
-            </button>
+            {families.map((family) => (
+              <Fragment key={family}>
+                <button disabled={busy} onClick={() => void create(family)}>
+                  New {familyNames[family]} job
+                </button>{' '}
+              </Fragment>
+            ))}
           </>
         )}
       </section>

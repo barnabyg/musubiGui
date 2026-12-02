@@ -6,6 +6,7 @@ import {
   fieldProblems,
 } from './jobRules';
 import type { Resumable } from './currentTraining';
+import { geometryStep } from './families';
 import type { Job, JobConfig, Review, SetConfig } from './jobTypes';
 
 export type JobFields = ReturnType<typeof jobFields>;
@@ -26,7 +27,7 @@ export function jobFields(
     : {};
   for (const entry of job?.datasets ?? []) {
     if (entry.resolution) {
-      const multiple = job?.family === 'h3' ? 32 : 16;
+      const multiple = geometryStep[job?.family ?? 'wan'];
       for (const [index, dimension] of ['width', 'height'].entries()) {
         const value = entry.resolution[index];
         if (!Number.isInteger(value) || value < 64 || value % multiple)

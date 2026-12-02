@@ -11,6 +11,7 @@ training code; install or update it through Settings first. Ordinary verificatio
 ```powershell
 .venv\Scripts\python.exe -m musubi_gui.reference wan
 .venv\Scripts\python.exe -m musubi_gui.reference h3
+.venv\Scripts\python.exe -m musubi_gui.reference qwen21
 ```
 
 Each command prepares an original synthetic moving-square fixture, writes dataset TOML,
@@ -18,14 +19,18 @@ executes latent caching → text caching → two LoRA training steps → sample 
 then decodes the sample. H3 adds a same-stem PCM sine-tone sidecar and requires 100%
 real-audio supervision in the latent-cache summary and decodable generated audio.
 The synthetic fixture media/captions contain no downloaded/private media and measure
-execution rather than model quality.
+execution rather than model quality. Qwen-Image 2.1 uses two synthetic 512×512 images
+instead of the clip, writes a PNG sample, and lays out the processor from the model download's
+`processor` folder so its stages run with Hugging Face access off; see [its guide](qwen21.md).
 
 Prerequisites: the [target hardware](../../README.md#target-hardware), Git, the managed
 Python environment with the supported upstream's dependencies, and the components listed in the
 family guides.
-Recipes pin upstream revision `f8a1b03794a49239a3539015075f5123d6c07d66`.
+Recipes pin upstream revision `37382f2018e62b67b719e740307af940fffaa0c9`.
 The runner rejects other revisions. Settings updates the managed checkout to this pin.
 This pin is a tested integration candidate, not a promise of upstream release stability.
+It is on upstream's `dev` branch, for Qwen-Image 2.1; Wan and H3 were re-qualified on it,
+including stop and resume ([evidence](evidence/pin-37382f2-requalification.json)).
 
 Use `--settings C:\absolute\settings.json` for separate model and storage settings (checkout/Python fields are ignored), in the shape of
 [this example from the target PC](settings.example.json), `--plan-only` to
@@ -51,7 +56,7 @@ pass the execution support gate on this machine. Human playback/quality review r
 recommended. Successful smoke tests do not demonstrate useful learning or
 production-resolution performance.
 
-Follow [Wan](wan.md) and [H3](h3.md) for recipes, actual evidence, limitations and manual checks.
+Follow [Wan](wan.md), [H3](h3.md) and [Qwen-Image 2.1](qwen21.md) for recipes, actual evidence, limitations and manual checks.
 The runner is intentionally limited to these recipes: no I2V/Ref2VA, full fine-tuning,
 caption automation, remote hosting, job queue or resume support is introduced.
 
@@ -59,6 +64,7 @@ caption automation, remote hosting, job queue or resume support is introduced.
 
 - [Wan](wan.md): Wan 2.2 recipe, alternating high/low workflow, target-PC trials, network access and measured disk use.
 - [H3](h3.md): MiniMax H3 recipe, target-PC trials including images and Triton on Windows, and measured disk use.
+- [Qwen-Image 2.1](qwen21.md): components, the text-to-image recipe, target-PC capacity, measured disk use and ComfyUI conversion.
 - [Offline Wan weight conversion](wan-conversion.md): converting existing scaled-FP8 Wan files to the native FP16 inputs the recipe needs.
 - [Musubi Tuner caching](caching.md): how the pinned upstream builds and reuses latent and text caches, with a manual test.
 - [Preview GPU memory selection](preview-memory.md): measured preview and final-sample memory profiles and a manual comparison command.
