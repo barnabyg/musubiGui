@@ -59,6 +59,15 @@ preview. Save and stop at step 2 and a resume to step 6 completed
 ([evidence](evidence/qwen21-capacity.json)). For larger sizes or ranks, swap blocks: each
 swapped block frees GPU memory but slows the step.
 
+New jobs bucket with no upscaling, so portrait and landscape images train whole instead of
+being centre-cropped to the square. Upstream buckets Qwen-Image 2.1 in 32-pixel steps without
+exceeding the training area, so a 2:3 image trains at 832×1248, slightly fewer pixels than
+1024×1024. A bucketed Run of 2:3 and 3:2 images, including 1024×1536 and 1536×1024 sources
+scaled down into those buckets, peaked at 18,330 MiB with the same previews and final sample,
+against 19,171 MiB for the square measurement, at about 11.7 s per step averaged with previews
+([evidence](evidence/qwen21-bucketed.json)). The disk estimate uses the configured size, an
+upper bound for bucketed latents, and previews use the sample size, not the buckets.
+
 A rank-r LoRA takes about 85.9 KB + 10.49 MB × r: 168 MB at rank 16. Each image caches
 a 64-channel BF16 latent (512 KB at 1024×1024) and a text embedding of about 140 KB for a
 one-sentence caption.

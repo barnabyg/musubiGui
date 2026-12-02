@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "date": "2026-12-02",
+  "scenario": "Qwen-Image 2.1 bucketed portrait/landscape Run at the new-job default through the Job and Run path: 1024x1024 area, bucketing with no upscaling, rank 16, no block swapping, runtime FP8 scaling, previews every 3 steps and an 8-step final sample (#251)",
+  "gpu_evidence": true,
+  "status": "passed",
+  "upstream_revision": "37382f2018e62b67b719e740307af940fffaa0c9",
+  "hardware": {
+    "gpu": "NVIDIA GeForce RTX 3090",
+    "vram_mib": 24576,
+    "host_ram_gb": 96,
+    "os": "Windows 11",
+    "gpu_power_note": "The owner's GPU power limit and fan profile were left unchanged."
+  },
+  "method": "Isolated GPU acceptance workspace (musubi_gui.acceptance prepare, gpu mode, qwen21) with an added dataset of four synthetic captioned PNGs: 832x1248 and 1248x832, which fit a bucket as they are, and 1024x1536 and 1536x1024, which no-upscale bucketing scales down. The Job is default_config('qwen21') with steps, save_every, preview_every and sample_steps shortened. Driven through RunService; whole-device VRAM sampled every 0.5 s with nvidia-smi.",
+  "configuration": {
+    "width": 1024,
+    "height": 1024,
+    "enable_bucket": true,
+    "bucket_no_upscale": true,
+    "rank": 16,
+    "alpha": 16,
+    "blocks_to_swap": 0,
+    "fp8_scaled": true,
+    "steps": 6,
+    "save_every": 2,
+    "preview_every": 3,
+    "sample_steps": 8
+  },
+  "result": {
+    "family": "qwen21",
+    "status": "completed",
+    "buckets": {
+      "832x1248 source": [832, 1248],
+      "1248x832 source": [1248, 832],
+      "1024x1536 source": [832, 1248],
+      "1536x1024 source": [1248, 832]
+    },
+    "latent_shapes": "[64, 1, 78, 52] for both portraits and [64, 1, 52, 78] for both landscapes; upstream names each cache file by its source size",
+    "checkpoints": [
+      "QWEN21-bucketed-r1-step00000002.safetensors",
+      "QWEN21-bucketed-r1-step00000004.safetensors",
+      "QWEN21-bucketed-r1.safetensors"
+    ],
+    "samples": "In-run previews at steps 3 and 6 and the final sample were written and playable.",
+    "elapsed_seconds": 225.1,
+    "peak_device_vram_mib": 18330
+  },
+  "measurements": {
+    "peak_device_vram_mib": 18330,
+    "square_1024_peak_device_vram_mib": 19171,
+    "seconds_per_step_with_previews": 11.7,
+    "latent_bytes_per_bucketed_image": 519168
+  },
+  "checks": [
+    "Every image trained whole in a 2:3 or 3:2 bucket of 832x1248 pixels, 1,038,336 pixels against 1,048,576 for 1024x1024, so none was centre-cropped to a square.",
+    "Training, previews and the final sample peaked at 18,330 MiB including desktop use, below the 19,171 MiB 1024x1024 peak in qwen21-capacity.json; no memory limit needs stating.",
+    "A bucketed latent is smaller than a 1024x1024 one, so the disk estimate at the configured size stays an upper bound. Previews use the sample size, not the buckets."
+  ],
+  "limits": "Synthetic media and 6 steps establish capacity and mechanics, not learning quality. Training sizes above 1024x1024 area, larger ranks or other GPU use need block swapping, as without bucketing."
+}
