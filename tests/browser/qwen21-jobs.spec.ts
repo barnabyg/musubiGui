@@ -65,8 +65,9 @@ test('a new Qwen-Image 2.1 job offers only image datasets and hides video-only s
       .fill('768');
 
     await page.getByRole('tab', { name: 'Training', exact: true }).click();
-    await expect(page.getByLabel('Timestep strategy')).toHaveValue(
-      'qwen_shift',
+    await expect(page.getByLabel('Timestep strategy')).toHaveValue('shift');
+    await expect(page.getByLabel('Flow shift', { exact: true })).toHaveValue(
+      '3',
     );
     await expect(
       page.getByLabel('Sigmoid scale', { exact: true }),

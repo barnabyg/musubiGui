@@ -33,7 +33,8 @@ and FP8 files without quantization metadata are rejected.
 
 Latent caching uses the VAE; text caching runs the text encoder with `--fp8_vl`. Training
 runs `qwen_image_21_train_network.py` with `networks.lora_qwen_image_21`, SDPA attention,
-gradient checkpointing, BF16 mixed precision, `qwen_shift` timesteps by default and runtime
+gradient checkpointing, BF16 mixed precision, `shift` timesteps with flow shift 3.0 by
+default (upstream's LoRA example; the reference scenario keeps `qwen_shift`) and runtime
 FP8 scaling (`--fp8_base --fp8_scaled`) of the BF16 DiT. Samples are PNG images from
 `qwen_image_21_generate_image.py`. Upstream accepts at most 31 of the 32 blocks for swapping.
 

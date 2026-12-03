@@ -117,6 +117,8 @@ def default_config(family: str) -> JobConfig:
             **({"recipe": PAIRED_RECIPE, "expert_interval": NEW_DRAFT_EXPERT_INTERVAL} if family == "wan" else {}),
             # A single 1024x1024 bucket centre-crops a third of the height from every 2:3 portrait (#251).
             **({"enable_bucket": True, "bucket_no_upscale": True} if family == "qwen21" else {}),
+            # Upstream's LoRA recipe; qwen_shift gives about 2.0 at 1024x1024, and stays the smoke value.
+            **({"timestep_sampling": "shift", "discrete_flow_shift": 3.0} if family == "qwen21" else {}),
             "steps": NEW_DRAFT_STEPS,
             "save_every": 100,
             "save_state": True,
