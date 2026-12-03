@@ -124,7 +124,7 @@ The logs API keeps `progress.eta` in its upstream time format and adds
 ## Prepare and start
 
 Prepare and start on a reviewed Job prepares a Run and then trains it with no further
-click, and stays on the Job page, whose Current training panel follows it. When the Job's
+click, and opens the Run's details; the Job page's Current training panel follows it too. When the Job's
 current training has ended with a saved state, it resumes that training instead, or offers a
 fresh one when the revision can't resume (see
 [Training from the Job page](jobs-current-training.md)). The request is stored with the Run, so it continues with the browser closed and

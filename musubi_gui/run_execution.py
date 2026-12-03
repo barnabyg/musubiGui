@@ -52,6 +52,8 @@ class ExecutionContext:
     verify_inputs: Callable[[dict[str, Any]], None]
     reuse: Callable[[dict[str, Any], str, int], bool]
     request_retention: Callable[[str], None]
+    # Makes ComfyUI copies of the Run's LoRAs once its training has ended.
+    request_comfyui: Callable[[str], None]
 
 
 class RunExecution:
@@ -362,6 +364,7 @@ class RunExecution:
                     status="stopped", stop_kind=requested, processes=[], exit_code=code, finished=utc_now()
                 ),
             )
+            self.context.request_comfyui(run_id)
             return False
         if code:
             if self.store.get(run_id).get("cancel_requested"):
@@ -378,6 +381,7 @@ class RunExecution:
         elif stage["name"] == "train":
             record_checkpoints(self.store, self.run, stage)
             self.context.request_retention(run_id)
+            self.context.request_comfyui(run_id)
         elif stage["name"] == "generate":
             record_samples(self.store, self.run, stage, pair)
         return True

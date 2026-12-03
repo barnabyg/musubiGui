@@ -13,8 +13,9 @@ step progress (Step X/N, elapsed, ETA and estimated time remaining) and, while i
 are the same controls, progress and requests as the Actions panel in Run details, read from the
 same Run, so both pages show the same step. Below them is the latest playable sample. Open **Stage logs and diagnostics** in Run details to find the output folder and collect checkpoints in File Explorer.
 
-**Prepare and start** stays on the Job page, which then follows the new training.
-**Prepare only** still opens Run details, where the prepared Run is started.
+**Prepare and start** opens the new Run's details once the training is submitted; the Job
+page still follows it. A resume opens the new segment's details the same way. **Prepare
+only** opens Run details too, where the prepared Run is started.
 
 ## Start resumes implicitly
 
@@ -70,14 +71,14 @@ This CPU fixture needs no models or GPU. Open WAN acceptance 1 and on Training s
 training steps; on Checkpoints set save every 200 steps and enable Save optimizer/training
 state. Choose Review configuration, then **Prepare and start**.
 
-1. The page stays on the Job. Current training shows Training and Step N/200 rising. Open Run
-   details in a second tab: its step matches.
+1. Run details opens. Return to the Job: Current training shows Training and Step N/200
+   rising, and its step matches Run details in a second tab.
 2. Choose **Save and stop** on the Job page. Expect Stopped, a note that training stopped at
    step N with its last state saved at step N, and the steps label
    `Training steps (total; training is at step N)`. LoRA rank shows the Needs a new Run hint.
 3. Set Training steps to 210 and change the sample prompt. Review, then choose **Resume from step …**.
-   Expect no dialog, then Segment 2 of 2 completing at
-   Step 210/210 without leaving the Job page.
+   Expect no dialog and the new segment's Run details. Back on the Job, expect Segment 2 of 2
+   completing at Step 210/210.
 4. Set LoRA rank to 16, review and choose **Start fresh training**. Expect **Start a fresh training?**
    listing `LoRA rank: 8 → 16`. Keep editing creates nothing; Start fresh starts a new Run,
    and the stopped training stays in Runs.
