@@ -20,7 +20,7 @@ def test_new_qwen21_draft_is_a_realistic_image_lora() -> None:
     assert (config.width, config.height, config.frames) == (1024, 1024, 1)
     assert (config.rank, config.alpha) == (16, 16)
     assert config.recipe == "text-to-image"
-    assert config.timestep_sampling == "qwen_shift"
+    assert (config.timestep_sampling, config.discrete_flow_shift) == ("shift", 3.0)
     assert config.fp8_scaled and not config.block_swap_h2d_only
     assert config.blocks_to_swap == 0
     assert (config.steps, config.save_every, config.save_state, config.sample_prompt) == (2000, 100, True, "")
@@ -80,7 +80,7 @@ def test_conversion_to_qwen21_takes_its_image_defaults_and_back(tmp_path: Path) 
     assert converted["family"] == "qwen21"
     config = converted["config"]
     assert (config["width"], config["height"], config["frames"], config["steps"]) == (1024, 1024, 1, 700)
-    assert config["timestep_sampling"] == "qwen_shift"
+    assert (config["timestep_sampling"], config["discrete_flow_shift"]) == ("shift", 3.0)
     assert (config["enable_bucket"], config["bucket_no_upscale"]) == (True, True)
     back = client.post(f"/api/jobs/{wan['id']}/convert", json={"family": "h3", "revision": 2, "confirmed": True}).json()
     assert (back["config"]["frames"], back["config"]["timestep_sampling"], back["config"]["steps"]) == (

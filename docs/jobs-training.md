@@ -20,9 +20,10 @@ falls back to an unrestricted draw after 1000 misses, which can violate the expe
 range for extreme custom distributions. Low/high phases keep ranges 0–875 and
 875–1000 respectively. Review shows the effective strategy, parameters and mapping.
 
-Qwen-Image 2.1 offers **Qwen shift**, its default, as well as Shift, Sigmoid and
-Uniform. Qwen shift scales the shift with the image size, as upstream's `qwen_shift`
-does: larger images favour noisier timesteps. Sigmoid scale applies to Qwen shift,
+Qwen-Image 2.1 offers **Shift** with flow shift 3.0, its default and upstream's
+recommendation for LoRA training, as well as Qwen shift, Sigmoid and Uniform. Qwen shift
+scales the shift with the image size, as upstream's `qwen_shift` does: larger images favour
+noisier timesteps, and 1024×1024 gets a shift of about 2.0. Sigmoid scale applies to Qwen shift,
 Shift and Sigmoid; Flow shift applies to Shift only. Qwen-Image 2.1 has no experts,
 so every strategy draws from the full timestep range.
 
