@@ -112,7 +112,7 @@ test('Settings takes Qwen-Image 2.1 model folders', async ({ page }) => {
   }
 });
 
-test('a completed Qwen-Image 2.1 Run converts its LoRA for ComfyUI', async ({
+test('a Qwen-Image 2.1 Run converts its LoRA for ComfyUI when training ends', async ({
   page,
 }) => {
   const app = await runWorkspace({ qwen21: true });
@@ -128,12 +128,16 @@ test('a completed Qwen-Image 2.1 Run converts its LoRA for ComfyUI', async ({
       page.getByText('State: Completed', { exact: true }),
     ).toBeVisible({ timeout: 240_000 });
     const panel = page.getByRole('region', { name: 'ComfyUI LoRAs' });
-    const convert = panel.getByRole('button', {
-      name: `Convert ${job.name.replaceAll(' ', '-')}-r1.safetensors for ComfyUI`,
-    });
-    await convert.click();
-    const download = panel.getByRole('link', { name: /Download ComfyUI LoRA/ });
+    // Converted without a click, the interval LoRA too: the panel picks up each copy once written.
+    await expect(
+      panel.getByRole('link', { name: /Download ComfyUI LoRA/ }),
+    ).toHaveCount(2, { timeout: 240_000 });
+    const download = panel
+      .getByRole('listitem')
+      .filter({ hasText: `${job.name.replaceAll(' ', '-')}-r1.safetensors` })
+      .getByRole('link', { name: /Download ComfyUI LoRA/ });
     await expect(download).toBeVisible({ timeout: 240_000 });
+    await expect(panel.getByRole('button')).toHaveCount(0);
     const [file] = await Promise.all([
       page.waitForEvent('download'),
       download.click(),

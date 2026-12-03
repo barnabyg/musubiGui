@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from musubi_gui.checkpoint_retention import retained_states
+from musubi_gui.comfyui_export import ComfyUIScheduler
 from musubi_gui.job_models import Job
 from musubi_gui.job_store import JobStore
 from musubi_gui.job_validation import configuration_errors
@@ -42,7 +43,7 @@ from musubi_gui.run_store import (
     utc_now,
 )
 from musubi_gui.saved_state import discover_states
-from musubi_gui.settings import Settings, atomic_json, load_settings, managed_settings
+from musubi_gui.settings import Settings, atomic_json, load_settings, managed_settings, training_settings
 from musubi_gui.snapshots import identify_snapshot, materialize_snapshot, verify_inputs
 from musubi_gui.step_offset import numbers_continuously, segment_step_offset
 from musubi_gui.wan_pair_runtime import is_paired, paired_saved_states, reusable_pair_inputs, stage_log
@@ -82,6 +83,12 @@ class RunService:
         self.identity["instance"] = uuid.uuid4().hex
         self.stopping = threading.Event()
         self.retention = RetentionScheduler(self.store, self.stopping)
+        self.comfyui = ComfyUIScheduler(
+            self.store,
+            self.stopping,
+            lambda: training_settings(self.root, fixture_mode=self.fixture_mode),
+            self.retention.retain,
+        )
         self.thread = threading.Thread(target=self._schedule, name="musubi-worker", daemon=True)
         if autostart:
             self.start_worker()
@@ -91,6 +98,7 @@ class RunService:
             if run["status"] in RECONCILED_STATUSES:
                 self.reconcile(run["id"])
         self.retention.start()
+        self.comfyui.start()
         self.thread.start()
 
     def list(self) -> list[dict[str, Any]]:
@@ -279,9 +287,11 @@ class RunService:
     def close(self) -> None:
         self.stopping.set()
         self.retention.wake()
+        self.comfyui.wake()
         if self.thread.is_alive():
             self.thread.join(timeout=20)
         self.retention.join()
+        self.comfyui.join()
 
     def retry(self, run_id: str) -> dict[str, Any]:
         previous = self.get(run_id)
@@ -627,6 +637,7 @@ class RunService:
             verify_inputs=self._verify_inputs,
             reuse=self._reuse,
             request_retention=self.request_retention,
+            request_comfyui=self.comfyui.request,
         )
         RunExecution(context, run).execute()
 

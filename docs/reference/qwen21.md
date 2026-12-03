@@ -76,7 +76,8 @@ one-sentence caption.
 ## ComfyUI
 
 ComfyUI fuses two MLP layers and skips their modules in a LoRA saved with Musubi's keys.
-Use **Convert for ComfyUI** on the Run's Overview; see [Run outputs](../outputs.md). Upstream's
+The app converts each LoRA for ComfyUI when training ends; download the copies from the Run's
+Overview. See [Run outputs](../outputs.md). Upstream's
 `convert_lora.py` turned the 672 keys of the measured rank-16 LoRA into 448 Diffusers keys,
 including `img_mlp.gate_layer`.
 

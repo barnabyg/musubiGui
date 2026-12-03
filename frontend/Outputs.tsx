@@ -20,10 +20,13 @@ export type Output = {
   file_url?: string;
   error?: string | null;
   metadata?: Record<string, unknown>;
+  // A Qwen-Image 2.1 LoRA's current ComfyUI copy, once converted.
+  comfyui?: ComfyUICopy;
   // In a training's merged list: the segment the file came from and its global step.
   segment?: Segment;
   step?: number;
 };
+export type ComfyUICopy = { name: string; bytes: number; file_url: string };
 type Segment = {
   run_id: string;
   position: number;
@@ -39,6 +42,9 @@ type OutputList = {
     config?: { sample_prompt?: string; seed?: number };
   };
   status: string;
+  // Automatic ComfyUI conversion of a Qwen-Image 2.1 Run's LoRAs after training.
+  comfyui_state?: 'converting' | 'done' | 'failed' | null;
+  comfyui_error?: string | null;
   outputs: Output[];
   warnings: string[];
   note: string;

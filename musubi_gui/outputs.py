@@ -28,8 +28,6 @@ from musubi_gui.step_offset import numbers_continuously
 from musubi_gui.wan_pair_runtime import is_paired
 
 _lock = threading.RLock()
-# Converting a LoRA takes seconds to minutes; it never holds up output scans.
-_conversion_lock = threading.Lock()
 IMAGES = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff", ".gif"}
 VIDEOS = {".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v"}
 AUDIO = {".aac", ".flac", ".m4a", ".mp3", ".ogg", ".opus", ".wav"}
@@ -77,6 +75,14 @@ def output_step(entry: dict[str, Any], run: dict[str, Any], steps: StepRange) ->
     if path.suffix.lower() in CHECKPOINTS and (match := re.search(r"-step(\d+)$", source)):
         return int(match[1]) + shift
     return steps.target
+
+
+def comfyui_copy(run_id: str, identity: str, destination: Path) -> dict[str, Any]:
+    return {
+        "name": destination.name,
+        "bytes": destination.stat().st_size,
+        "file_url": f"/api/runs/{run_id}/outputs/{identity}/comfyui",
+    }
 
 
 def output_id(run_id: str, relative: str) -> str:
@@ -344,15 +350,34 @@ class OutputBrowser:
                     *warnings,
                     "The paired LoRA outputs are incomplete in this Run. Inspect both expert checkpoints and any source Run before using them together.",
                 ]
+        outputs = sorted(entries.values(), key=lambda entry: entry["path"])
+        if run["job"]["family"] in comfyui_export.FAMILIES:
+            outputs = [self._with_comfyui(run, entry) for entry in outputs]
         return {
             "run_id": run["id"],
             "job": run["job"],
             "status": run["status"],
-            "outputs": sorted(entries.values(), key=lambda entry: entry["path"]),
+            "comfyui_state": run.get("comfyui_state"),
+            "comfyui_error": run.get("comfyui_error"),
+            "outputs": outputs,
             "warnings": warnings,
             "note": "These files belong to this Run.",
             "lora_pair": pair,
         }
+
+    def _with_comfyui(self, run: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
+        """Adds the LoRA's current ComfyUI copy, which isn't stored in the index: it changes on its own."""
+        if entry.get("kind") != "checkpoint" or not entry["path"].lower().endswith(".safetensors"):
+            return entry
+        directory = Path(run["directory"])
+        source = directory / entry["path"]
+        destination = comfyui_export.comfyui_path(directory, source)
+        if not comfyui_export.is_current(source, destination):
+            return entry
+        try:
+            return {**entry, "comfyui": comfyui_copy(run["id"], entry["id"], destination)}
+        except FileNotFoundError:
+            return entry  # Removed since the check, with its Run or by hand.
 
     def scan_chain(self, run_id: str) -> dict[str, Any]:
         """The outputs of every segment of `run_id`'s training, ordered by global step.
@@ -423,20 +448,17 @@ class OutputBrowser:
 
     def comfyui(self, run_id: str, identity: str) -> dict[str, Any]:
         """Convert once per LoRA write; a later write of the same name converts again."""
-        with _conversion_lock:
+        # Converting takes seconds to minutes, so it holds its own lock and never holds up output scans.
+        with comfyui_export.conversion_lock:
             _, source, destination = self._comfyui_source(run_id, identity)
-            if not destination.is_file() or destination.stat().st_mtime_ns < source.stat().st_mtime_ns:
+            if not comfyui_export.is_current(source, destination):
                 settings = training_settings(self.service.root, fixture_mode=self.service.fixture_mode)
                 comfyui_export.convert(settings, source, destination)
                 if self.service.get(run_id)["status"] == "deleting":
                     # Deletion began while converting; leave nothing behind in the Run folder.
                     destination.unlink(missing_ok=True)
                     raise HTTPException(404, BEING_DELETED)
-            return {
-                "name": destination.name,
-                "bytes": destination.stat().st_size,
-                "file_url": f"/api/runs/{run_id}/outputs/{identity}/comfyui",
-            }
+            return comfyui_copy(run_id, identity, destination)
 
     def comfyui_file(self, run_id: str, identity: str) -> FileResponse:
         run, source, destination = self._comfyui_source(run_id, identity)
