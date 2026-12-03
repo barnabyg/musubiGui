@@ -412,9 +412,10 @@ export function useJobEditor({
       onRun?.(run.id);
       return;
     }
-    // The Job page follows the training it started; Run details is a link away.
+    // A started training opens its Run details; the Job page still follows it.
     await refreshRunHistory();
     setStatus('');
+    onRun?.(run.id);
   }
   async function prepare() {
     if (!job || !review?.valid || dirty) return;
@@ -457,7 +458,7 @@ export function useJobEditor({
             setStatus('Start cancelled');
             return;
           }
-          await request<Run>(
+          const resumed = await request<Run>(
             `/api/runs/${source.run_id}/resume`,
             'POST',
             resumeBody(check),
@@ -465,6 +466,7 @@ export function useJobEditor({
           await refreshRunHistory();
           current.reload();
           setStatus('');
+          onRun?.(resumed.id);
           return;
         }
         const fresh = await confirmDialog({

@@ -51,10 +51,17 @@ async function reviewAndStart(page: Page, action = 'Prepare and start') {
   await page.getByRole('button', { name: action, exact: true }).click();
 }
 
+// A started training opens its Run details; return to the Job page, which follows it too.
+async function returnToJob(page: Page, app: Workspace, jobId: string) {
+  await expect(page).toHaveURL(/#\/runs\/[\w-]+$/, { timeout: 240_000 });
+  await page.goto(`${app.url}/#/jobs/${jobId}`);
+}
+
 // Starts the Job from its page and stops it with Save and stop there; returns the stop step.
 async function startAndSaveAndStop(page: Page, app: Workspace, jobId: string) {
   await page.goto(`${app.url}/#/jobs/${jobId}`);
   await reviewAndStart(page);
+  await returnToJob(page, app, jobId);
   const panel = page.getByRole('region', { name: 'Current training' });
   await expect(panel.getByText('State: Training', { exact: true })).toBeVisible(
     { timeout: 240_000 },
@@ -142,6 +149,15 @@ test('Start on the Job page resumes a stopped training with an edited prompt and
     await page.getByLabel('Sample prompt').fill(NEW_PROMPT);
     await instantSteps(app);
     await reviewAndStart(page, `Resume from step ${step}`);
+    await expect
+      .poll(async () => (await app.records()).length, { timeout: 240_000 })
+      .toBe(2);
+    const segment = (await app.records()).find(
+      (record) => record.id !== run.id,
+    )!;
+    // Resuming opens the new segment's Run details.
+    await expect(page).toHaveURL(`${app.url}/#/runs/${segment.id}`);
+    await page.goto(`${app.url}/#/jobs/${job.id}`);
     await expect(
       panel.getByText('State: Completed', { exact: true }),
     ).toBeVisible({ timeout: 240_000 });
@@ -149,11 +165,8 @@ test('Start on the Job page resumes a stopped training with an edited prompt and
     await expect(panel.getByLabel('Training progress')).toContainText(
       'Step 210/210',
     );
-    await expect(page).toHaveURL(`${app.url}/#/jobs/${job.id}`);
 
     const records = await app.records();
-    expect(records).toHaveLength(2);
-    const segment = records.find((record) => record.id !== run.id)!;
     const detail = await (
       await fetch(`${app.url}/api/runs/${segment.id}`)
     ).json();
@@ -232,6 +245,8 @@ test('an edit that needs a new Run makes Start name the fields and start fresh o
       .poll(async () => (await app.records()).length, { timeout: 240_000 })
       .toBe(2);
     const fresh = (await app.records()).find((record) => record.id !== run.id)!;
+    await expect(page).toHaveURL(`${app.url}/#/runs/${fresh.id}`);
+    await page.goto(`${app.url}/#/jobs/${job.id}`);
     await expect(
       panel.getByRole('link', { name: 'Open Run details' }),
     ).toHaveAttribute('href', `#/runs/${fresh.id}`);
@@ -259,6 +274,7 @@ test('reviewing changed captions after completion offers training on the new inp
     await instantSteps(app);
     await page.goto(`${app.url}/#/jobs/${job.id}`);
     await reviewAndStart(page);
+    await returnToJob(page, app, job.id);
     const results = page.getByRole('button', {
       name: 'View results',
       exact: true,
@@ -306,6 +322,7 @@ test('live progress on the Job page matches Run details', async ({
     const job = await pacedJob(app);
     await page.goto(`${app.url}/#/jobs/${job.id}`);
     await reviewAndStart(page);
+    await returnToJob(page, app, job.id);
     const panel = page.getByRole('region', { name: 'Current training' });
     await expect(
       panel.getByText('State: Training', { exact: true }),

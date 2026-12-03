@@ -190,12 +190,9 @@ export async function preparedRun(
   return { job, run: (await app.records())[0] };
 }
 
-// Prepare and start stays on the Job page, whose Current training panel links to the Run.
-export async function openCurrentRun(page: Page) {
-  await page
-    .getByRole('region', { name: 'Current training' })
-    .getByRole('link', { name: 'Open Run details', exact: true })
-    .click();
+// Prepare and start opens the Run it started.
+export async function expectStartedRun(page: Page) {
+  await expect(page).toHaveURL(/#\/runs\/[\w-]+$/, { timeout: 240_000 });
 }
 
 // Run details structure. Specs name a tab or panel by key and reach it through these helpers,

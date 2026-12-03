@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openRunTab, runWorkspace, openCurrentRun } from './runHarness';
+import { openRunTab, runWorkspace, expectStartedRun } from './runHarness';
 
 test('paired Wan previews show matching per-expert steps', async ({ page }) => {
   const app = await runWorkspace({ previewImages: true });
@@ -35,7 +35,7 @@ test('paired Wan previews show matching per-expert steps', async ({ page }) => {
     await page
       .getByRole('button', { name: 'Prepare and start', exact: true })
       .click();
-    await openCurrentRun(page);
+    await expectStartedRun(page);
     const first = page.getByRole('button', {
       name: /^Step 4 preview · paired Wan · low 4 \/ high 4 trained steps.*available$/,
     });
