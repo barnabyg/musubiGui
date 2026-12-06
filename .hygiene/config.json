@@ -1,0 +1,26 @@
+{
+  "concurrency_scope": "one machine, all worktrees sharing the Git common directory",
+  "eligibility": {
+    "closed_reason": "completed",
+    "excluded_labels": ["hygiene", "hygiene-run", "project-hygiene"],
+    "excluded_title_pattern": "(?!)",
+    "implementation_labels": [],
+    "require_merged_pr": false
+  },
+  "enabled": true,
+  "host": "github.com",
+  "issue_labels": ["hygiene"],
+  "limits": {
+    "new_issue_cap": 3,
+    "seconds": 1200
+  },
+  "reports": "<git-common-dir>/project-hygiene/runs/<run-id>/report.md",
+  "repository": "barnabyg/musubiGui",
+  "state_backend": "Git common directory, atomic JSON, kernel lock held throughout each run",
+  "test_commands": {
+    "full": "uv sync --locked && npm.cmd ci && uv run --locked python -m pytest -n 4 --durations=0 --durations-min=0 -q && npm.cmd run test:browser -- --reporter=list"
+  },
+  "threshold": 5,
+  "version": 1,
+  "slow_test_ms": 10000
+}
