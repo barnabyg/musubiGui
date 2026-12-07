@@ -50,11 +50,11 @@ def test_qwen21_job_round_trips_through_the_api_and_export(tmp_path: Path) -> No
     assert imported["config"] == {**job["config"], "components": imported["config"]["components"]}
 
 
-def test_existing_wan_and_h3_defaults_are_unchanged() -> None:
+def test_wan_and_h3_draft_defaults() -> None:
     wan, h3 = default_config("wan"), default_config("h3")
     assert (wan.width, wan.height, wan.frames, wan.timestep_sampling) == (832, 480, 33, "shift")
     assert (h3.width, h3.height, h3.frames, h3.timestep_sampling) == (640, 352, 124, "uniform")
-    assert not any(config.enable_bucket or config.bucket_no_upscale for config in (wan, h3))
+    assert all(config.enable_bucket and config.bucket_no_upscale for config in (wan, h3))
 
 
 def test_qwen21_defaults_bucket_but_saved_jobs_keep_their_stored_bucketing(tmp_path: Path) -> None:
@@ -88,12 +88,12 @@ def test_conversion_to_qwen21_takes_its_image_defaults_and_back(tmp_path: Path) 
         "uniform",
         700,
     )
-    assert (back["config"]["enable_bucket"], back["config"]["bucket_no_upscale"]) == (False, False)
+    assert (back["config"]["enable_bucket"], back["config"]["bucket_no_upscale"]) == (True, True)
 
 
 def test_conversion_keeps_bucketing_the_user_chose(tmp_path: Path) -> None:
     client = client_for(tmp_path)
-    chosen = {**client.get("/api/jobs/defaults/wan").json(), "enable_bucket": True}
+    chosen = {**client.get("/api/jobs/defaults/wan").json(), "bucket_no_upscale": False}
     wan = client.post("/api/jobs", json={"name": "Wan", "family": "wan", "config": chosen}).json()
     body = {"family": "qwen21", "revision": 1, "confirmed": True}
     config = client.post(f"/api/jobs/{wan['id']}/convert", json=body).json()["config"]

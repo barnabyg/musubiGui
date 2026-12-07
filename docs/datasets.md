@@ -42,10 +42,9 @@ than the chosen duration are skipped, with a per-file explanation. In particular
 an exactly five-second source is too short for the shortest supported window.
 The tool does not extend video duration or split a source into multiple clips.
 
-Use **Create training job → Create H3 job** from the prepared dataset. The handoff
-enables aspect-ratio bucketing with no upscaling when any included video differs
-from the default training shape. These settings keep prepared portrait videos from
-being cropped back to landscape by training. For a manually created or existing
+Use **Create training job → Create H3 job** from the prepared dataset. New H3 jobs
+enable aspect-ratio bucketing without upscaling. This keeps prepared portrait videos from
+being cropped back to landscape by training. For an existing
 job, enable **Dataset preparation → Enable bucketing** and
 **Do not upscale buckets**. Review warns when bucketing is off and videos would be
 centre-cropped to a different shape. Existing saved jobs are not changed.
