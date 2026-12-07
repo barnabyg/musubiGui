@@ -344,6 +344,57 @@ export function Datasets({
       setBusy(false);
     }
   }
+  async function deleteItem(value: Dataset, item: DatasetItem) {
+    const confirmed = await confirmDialog({
+      title: `Delete “${item.name}”?`,
+      body: (
+        <>
+          <p>
+            This permanently deletes the original file from disk and its
+            matching .txt caption, if present. A caption shared with another
+            image or video is kept.
+          </p>
+          <p className="dataset-path">
+            {value.path}/{item.path}
+          </p>
+          <p>Jobs using this file may be affected. This cannot be undone.</p>
+        </>
+      ),
+      confirmLabel: 'Delete files',
+      danger: true,
+    });
+    if (!confirmed) return;
+    setBusy(true);
+    setError('');
+    setStatus('');
+    try {
+      await captions.afterCaptionFlush(async () => {
+        const result = await api<{ shared_caption: boolean; warning: string }>(
+          `/api/datasets/${value.id}/items/${item.id}`,
+          'DELETE',
+          {},
+        );
+        setActive(null);
+        setEditing(null);
+        setSelected((previous) => {
+          const next = new Set(previous);
+          next.delete(item.id);
+          return next;
+        });
+        savedCaptions.current.delete(item.id);
+        setError(result.warning);
+        setStatus(
+          `Deleted ${item.name}.${result.shared_caption ? ' Kept the shared caption.' : ''}`,
+        );
+        await refresh(value.id);
+        heading.current?.focus();
+      });
+    } catch (reason) {
+      setError((reason as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   async function remove(value: Dataset) {
     setBusy(true);
     setError('');
@@ -646,6 +697,12 @@ export function Datasets({
                 }
                 frames={repair?.frames}
                 onAudioBusy={setAudioBusy}
+                onDelete={() => void deleteItem(dataset, active)}
+                deleteDisabled={
+                  busy ||
+                  audioBusy ||
+                  ['pending', 'scanning'].includes(dataset.scan.state)
+                }
                 visibleItems={visibleItems}
                 select={select}
                 captions={captions}

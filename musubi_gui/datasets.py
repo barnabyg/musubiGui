@@ -462,6 +462,51 @@ class DatasetStore:
             raise KeyError("Dataset item was not found.")
         return media_file(folder / row["relative"], folder)
 
+    def delete_item(self, dataset_id: str, item_id: str) -> dict[str, bool | str]:
+        with self._db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT relative, scan FROM items JOIN datasets ON datasets.id=items.dataset "
+                "WHERE items.dataset=? AND items.id=?",
+                (dataset_id, item_id),
+            ).fetchone()
+            if row is None:
+                raise KeyError("Dataset item was not found.")
+            if json.loads(row["scan"])["state"] in {"pending", "scanning"}:
+                raise ValueError("Wait for the dataset scan to finish before deleting an item.")
+            folder = self.folder(dataset_id)
+            media = regular_path(folder / row["relative"], folder)
+            if media.suffix.lower() not in IMAGES | VIDEOS:
+                raise ValueError("Expected an image or video.")
+            caption = regular_path(media.with_suffix(".txt"), folder)
+            shared = caption.exists() and any(
+                other != media
+                and other.suffix.lower() in IMAGES | VIDEOS
+                and other.with_suffix(".txt") == caption
+                and other.is_file()
+                for other in media.parent.iterdir()
+            )
+            # Keep the caption recoverable if Windows refuses to delete an open video.
+            staged = None
+            if caption.exists() and not shared:
+                if not caption.is_file():
+                    raise ValueError("The caption path is not a regular file.")
+                staged = caption.with_name(f".{uuid.uuid4().hex}.tmp")
+                caption.rename(staged)
+            try:
+                media.unlink(missing_ok=True)
+            except OSError as error:
+                if staged:
+                    staged.rename(caption)
+                raise ValueError("Could not delete the media. Close any open file and check permissions.") from error
+            db.execute("DELETE FROM items WHERE dataset=? AND id=?", (dataset_id, item_id))
+        if staged:
+            try:
+                staged.unlink()
+            except OSError:
+                return {"shared_caption": False, "warning": f"Remove the remaining caption manually at {staged}."}
+        return {"shared_caption": shared, "warning": ""}
+
     def folder(self, dataset_id: str) -> Path:
         with self._db() as db:
             row = db.execute("SELECT path FROM datasets WHERE id=?", (dataset_id,)).fetchone()
@@ -488,6 +533,7 @@ class DatasetStore:
         history_root.mkdir(parents=True, exist_ok=True)
         with self._db() as db:
             db.execute("BEGIN IMMEDIATE")
+            media_file(media, folder)
             original = read_caption(path)
             if original["revision"] != revision:
                 raise CaptionConflict(

@@ -1,7 +1,42 @@
 import { test, expect, type Page } from '@playwright/test';
 import { datasetHarness } from './datasetHarness';
-import { writeFile } from 'node:fs/promises';
+import { readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+
+test('cancel preserves files and confirmed deletion removes media and caption', async ({
+  page,
+}) => {
+  const app = await datasetHarness();
+  try {
+    await openDataset(page, app);
+    for (const file of ['red.png', 'motion.mp4']) {
+      const caption = path.parse(file).name + '.txt';
+      const tile = page.getByRole('button', { name: new RegExp(file) });
+      await tile.click();
+      const remove = page.getByRole('button', { name: 'Delete item' });
+      await remove.click();
+      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+      expect(await readdir(app.media)).toEqual(
+        expect.arrayContaining([file, caption]),
+      );
+      await remove.click();
+      await page.getByRole('button', { name: 'Delete files' }).click();
+      await expect(tile).toHaveCount(0);
+      const remaining = await readdir(app.media);
+      expect(remaining).not.toContain(file);
+      expect(remaining).not.toContain(caption);
+    }
+    await page.reload();
+    await expect(
+      page.getByRole('button', { name: 'blue.png image' }),
+    ).toBeVisible();
+    await expect(
+      page.getByLabel('Dataset gallery').getByRole('button'),
+    ).toHaveCount(2);
+  } finally {
+    await app.cleanup();
+  }
+});
 
 async function openDataset(
   page: Page,

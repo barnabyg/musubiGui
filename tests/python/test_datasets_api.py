@@ -18,6 +18,43 @@ from musubi_gui.dataset_fixture import prepare
 from musubi_gui.datasets_api import dataset_router
 
 
+def test_delete_preserves_shared_caption_and_handles_missing_caption(tmp_path: Path) -> None:
+    client, media, _ = fixture(tmp_path)
+    dataset = client.post("/api/datasets", json={"name": "Gallery", "path": str(media)}).json()
+    url = f"/api/datasets/{dataset['id']}"
+    items = {item["name"]: item["id"] for item in client.get(f"{url}/items").json()}
+    # Even an unindexed sibling can depend on the caption.
+    (media / "red.jpg").write_bytes(PNG)
+    image = f"{url}/items/{items['red.png']}"
+    assert client.delete(image).json()["shared_caption"]
+    assert client.delete(image).status_code == 404
+    assert (media / "red.txt").read_text() == "A red square"
+    assert client.delete(f"{url}/items/{items['broken.mp4']}").status_code == 200
+    assert not (media / "broken.mp4").exists()
+    client.post(f"{url}/scan?wait=true")
+    assert [item["name"] for item in client.get(f"{url}/items").json()] == ["red.jpg"]
+
+
+def test_failed_media_delete_restores_caption_and_gallery_entry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, media, _ = fixture(tmp_path)
+    dataset = client.post("/api/datasets", json={"name": "Gallery", "path": str(media)}).json()
+    url = f"/api/datasets/{dataset['id']}/items"
+    image = next(item for item in client.get(url).json() if item["name"] == "red.png")
+    unlink = Path.unlink
+
+    def locked(path: Path, missing_ok: bool = False) -> None:
+        if path == media / "red.png":
+            raise PermissionError("File in use")
+        unlink(path, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", locked)
+    assert client.delete(f"{url}/{image['id']}").status_code == 422
+    assert (media / "red.txt").read_text() == "A red square"
+    assert image in client.get(url).json()
+
+
 def test_gallery_serves_media_and_thumbnail_during_a_dataset_write(tmp_path: Path) -> None:
     client, media, state = fixture(tmp_path)
     dataset = client.post("/api/datasets", json={"name": "Gallery", "path": str(media)}).json()
