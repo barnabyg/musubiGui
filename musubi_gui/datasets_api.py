@@ -236,6 +236,10 @@ def dataset_router(root: Path) -> APIRouter:
 
         return result(inspect)
 
+    @router.delete("/{dataset_id}/items/{item_id}")
+    def delete_item(dataset_id: str, item_id: str) -> dict[str, bool | str]:
+        return result(lambda: store.delete_item(dataset_id, item_id))
+
     @router.get("/{dataset_id}/items/{item_id}/media")
     def media(dataset_id: str, item_id: str) -> FileResponse:
         path = result(lambda: store.media_path(dataset_id, item_id))

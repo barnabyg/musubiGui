@@ -2,6 +2,16 @@
 
 Use **Datasets** in the sidebar to open the library. Select a dataset to open its editor; **Back to datasets** returns to selection and creation.
 
+## Delete an image or video
+
+Open the item in the gallery, choose **Delete item**, check the source path and
+confirm with **Delete files**. This permanently deletes the original media and
+its matching `.txt` caption from disk, including in registered folders. The
+gallery updates automatically. If another image or video in the same folder
+uses that caption, the app keeps it. Separate audio files and caption history
+are preserved. To keep the files and skip the item during training, use
+**Exclude selection** instead.
+
 ## Preparing video sources for H3
 
 Open a source dataset, choose **Dataset settings → Prepare videos for H3**, and

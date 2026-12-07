@@ -14,6 +14,8 @@ export function MediaPreview({
   repairView,
   frames,
   onAudioBusy,
+  onDelete,
+  deleteDisabled,
 }: {
   dataset: Dataset;
   active: DatasetItem;
@@ -23,6 +25,8 @@ export function MediaPreview({
   repairView?: ItemView;
   frames?: number;
   onAudioBusy: (busy: boolean) => void;
+  onDelete: () => void;
+  deleteDisabled: boolean;
 }) {
   const viewer = useRef<HTMLDivElement>(null);
   function focusCaption() {
@@ -57,6 +61,9 @@ export function MediaPreview({
     >
       <div className="actions viewer-heading">
         <h2>{active.name}</h2>
+        <button className="danger" disabled={deleteDisabled} onClick={onDelete}>
+          Delete item
+        </button>
         <button className="quiet" onClick={() => void navigate(null)}>
           Close preview
         </button>
