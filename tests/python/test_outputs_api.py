@@ -182,11 +182,15 @@ def test_download_names_are_safe_on_windows(name: str, expected: str) -> None:
         "-high-phase00000020-step00000010",
         "-high-step00000010",
         "-low-step00000010",
+        "-step00000010-low",
+        "-step00000010-high",
     ],
 )
 def test_job_names_do_not_pass_for_paired_checkpoint_suffixes(suffix: str) -> None:
     job = {"name": "Job-low-phase123", "revision": 2}
     expected = suffix.replace("00000020", "20").replace("00000010", "10")
+    if suffix.endswith(("-low", "-high")):
+        expected = suffix
     assert (
         download_name(job, Path(f"Job-low-phase123-r2{suffix}.safetensors"))
         == f"Job-low-phase123-r2{expected}.safetensors"

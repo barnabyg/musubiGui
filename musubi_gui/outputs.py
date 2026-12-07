@@ -44,10 +44,12 @@ def download_name(job: dict[str, Any], file: Path) -> str:
     if name.split(".")[0].strip().upper() in WINDOWS_RESERVED:
         name = "_" + name
     source = file.stem
-    step = re.search(r"-step(\d+)$", source)
+    step = re.search(r"-step(\d+)(?:-(low|high))?$", source)
     tag = f"-step{int(step[1])}" if step else ""
     phase = re.search(r"-(low|high)-phase(\d+)(?:-step\d+)?$", source)
-    if phase:
+    if step and step[2]:
+        tag = f"-step{step[1]}-{step[2]}"
+    elif phase:
         tag = f"-{phase[1]}-phase{int(phase[2])}{tag}"
     elif expert := re.search(r"-(low|high)-step\d+$", source):
         tag = f"-{expert[1]}{tag}"
@@ -72,7 +74,7 @@ def output_step(entry: dict[str, Any], run: dict[str, Any], steps: StepRange) ->
     source = path.stem
     if source.endswith(("-low-source", "-high-source")):
         return steps.start
-    if path.suffix.lower() in CHECKPOINTS and (match := re.search(r"-step(\d+)$", source)):
+    if path.suffix.lower() in CHECKPOINTS and (match := re.search(r"-step(\d+)(?:-(low|high))?$", source)):
         return int(match[1]) + shift
     return steps.target
 
@@ -91,7 +93,7 @@ def output_id(run_id: str, relative: str) -> str:
 
 def mark_missing(entry: dict[str, Any]) -> None:
     # Users routinely discard interval LoRAs after reviewing previews. Keep their index history.
-    interval = re.search(r"-step\d+\.safetensors$", entry["path"], re.IGNORECASE)
+    interval = re.search(r"-step\d+(?:-(?:low|high))?\.safetensors$", entry["path"], re.IGNORECASE)
     entry.update(
         status="missing",
         error=None if interval else "Output is missing or moved. Restore its original location and refresh.",

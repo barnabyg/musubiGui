@@ -71,8 +71,8 @@ IDs and cache fingerprints remain independent. Checkpoint files and saved-state 
 use the Job name and revision, for example `My-Job-r2.safetensors` and `My-Job-r2-state`.
 
 Alternating Wan adds the expert and its cumulative completed optimizer updates:
-`My-Job-r2-low-step00000100.safetensors` and
-`My-Job-r2-high-step00000100.safetensors` each contain 100 updates for that expert.
+`My-Job-r2-step00000100-low.safetensors` and
+`My-Job-r2-step00000100-high.safetensors` each contain 100 updates for that expert.
 Interval saves and restored segments use the same count, including updates made before
 restoration. Saved-state folders use the matching stem with `-state`. Existing Runs keep their frozen names,
 including older `phase00000000` identifiers that record the phase's schedule start;

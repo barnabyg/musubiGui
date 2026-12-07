@@ -126,14 +126,14 @@ def test_expert_naming_takes_precedence_over_a_general_offset(tmp_path: Path) ->
     saves = run_entry_point(
         tmp_path,
         "wan",
-        "Job-r1-low-step00000104",
+        "Job-r1-step00000104-low",
         4,
         2,
         {"MUSUBI_EXPERT_STEP_OFFSET": "100", "MUSUBI_STEP_OFFSET": "250"},
     )
     assert [name for name, _, _ in saves] == [
-        "Job-r1-low-step00000102.safetensors",
-        "Job-r1-low-step00000104.safetensors",
+        "Job-r1-step00000102-low.safetensors",
+        "Job-r1-step00000104-low.safetensors",
     ]
 
 
@@ -141,12 +141,12 @@ def test_expert_naming_takes_precedence_over_a_general_offset(tmp_path: Path) ->
 def test_native_entry_point_names_interval_and_final_saves_after_completed_expert_steps(
     tmp_path: Path, expert: str, offset: int
 ) -> None:
-    final = f"Job-step-test-r1-{expert}-step{offset + 4:08d}"
+    final = f"Job-step-test-r1-step{offset + 4:08d}-{expert}"
     saves = run_entry_point(tmp_path, "wan", final, 4, 2, {"MUSUBI_EXPERT_STEP_OFFSET": str(offset)})
     assert saves == [
         [
-            f"Job-step-test-r1-{expert}-step{offset + step:08d}.safetensors",
-            f"Job-step-test-r1-{expert}-step{offset + step:08d}-state",
+            f"Job-step-test-r1-step{offset + step:08d}-{expert}.safetensors",
+            f"Job-step-test-r1-step{offset + step:08d}-{expert}-state",
             step,
         ]
         for step in (2, 4)

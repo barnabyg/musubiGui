@@ -61,7 +61,7 @@ def test_review_training_both_experts_and_sampling_the_exact_pair(tmp_path: Path
             completed_steps = stage["training"][f"{expert}_before"] + stage["training"]["steps"]
             assert (
                 Path(stage["training"]["checkpoint"]).name
-                == f"Paired-Wan-r1-{expert}-step{completed_steps:08d}.safetensors"
+                == f"Paired-Wan-r1-step{completed_steps:08d}-{expert}.safetensors"
             )
             assert argument(stage["args"], "--dit") == settings.models[f"wan_{expert}"]
             assert argument(stage["args"], "--min_timestep") == ("0" if expert == "low" else "875")
@@ -100,12 +100,12 @@ def test_review_training_both_experts_and_sampling_the_exact_pair(tmp_path: Path
         for stage in resumed["stages"]:
             if phase := stage.get("training"):
                 count = phase[f"{phase['expert']}_before"] + phase["steps"]
-                assert Path(phase["checkpoint"]).name.endswith(f"-{phase['expert']}-step{count:08d}.safetensors")
+                assert Path(phase["checkpoint"]).name.endswith(f"-step{count:08d}-{phase['expert']}.safetensors")
         for state in service.saved_states(restored["id"]):
             assert state["valid"], state["error"]
             for expert, source in state["sources"].items():
                 assert Path(source["checkpoint"]["path"]).name.endswith(
-                    f"-{expert}-step{source['optimizer_step']:08d}.safetensors"
+                    f"-step{source['optimizer_step']:08d}-{expert}.safetensors"
                 )
     finally:
         service.close()
@@ -187,7 +187,9 @@ def test_stop_inside_first_phase_restores_partial_phase_before_starting_high(tmp
         deadline = time.monotonic() + 180
         checkpoint = None
         while time.monotonic() < deadline:
-            checkpoint = next((Path(run["directory"]) / "state").glob("*-step00000001-state/trainer_state.json"), None)
+            checkpoint = next(
+                (Path(run["directory"]) / "state").glob("*-step00000001-low-state/trainer_state.json"), None
+            )
             if checkpoint and checkpoint.is_file():
                 break
             time.sleep(0.02)
@@ -412,7 +414,7 @@ def test_legacy_phase_named_run_restores_using_completed_expert_step_names(tmp_p
         restored = service.restore_state(run["id"], source["id"], source["resume_step"] + 1, confirmed=True)
         resumed = wait_for(service, restored["id"], "completed", device_released=True)
         assert resumed["sample_pair"]["low"]["steps"] == resumed["sample_pair"]["high"]["steps"] == 2
-        assert Path(resumed["sample_pair"]["high"]["path"]).name == "Paired-Wan-r1-high-step00000002.safetensors"
+        assert Path(resumed["sample_pair"]["high"]["path"]).name == "Paired-Wan-r1-step00000002-high.safetensors"
         assert all(state["valid"] for state in service.saved_states(restored["id"]))
     finally:
         service.close()

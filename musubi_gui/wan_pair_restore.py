@@ -66,7 +66,7 @@ def restored_pair(
         for expert, source in sources.items():
             checkpoint = source["checkpoint"]
             stem = f"{job_folder(original['job']['name'])}-r{original['job']['revision']}"
-            target = directory / f"{stem}-{expert}-step{checkpoint['steps']:08d}.safetensors"
+            target = directory / f"{stem}-step{checkpoint['steps']:08d}-{expert}.safetensors"
             copies.append((checkpoint["path"], target, checkpoint["sha256"]))
             source["checkpoint"] = {**checkpoint, "path": str(target)}
         # A refreshed segment's templates start with its cache stages, which the schedule keeps first.
