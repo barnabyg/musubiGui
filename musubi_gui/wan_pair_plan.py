@@ -77,7 +77,7 @@ def paired_stages(
     for phase in phases:
         args = list(template.args)
         before = phase.low_before if phase.expert == "low" else phase.high_before
-        name = f"{stem}-{phase.expert}-step{before + phase.steps:08d}"
+        name = f"{stem}-step{before + phase.steps:08d}-{phase.expert}"
         for flag, value in [
             ("--dit", models[f"wan_{phase.expert}"]),
             ("--min_timestep", "0" if phase.expert == "low" else "875"),

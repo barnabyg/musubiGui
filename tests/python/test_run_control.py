@@ -207,9 +207,9 @@ def test_alternating_wan_save_now_and_save_and_stop_give_restorable_pairs(tmp_pa
         assert 0 < saved["step"] < stop["step"] < 12
         state_directory = Path(stopped["directory"]) / "state"
         # Named by the low expert's cumulative step, as interval saves are.
-        assert sorted(path.name for path in state_directory.glob("*-low-step*-state")) == [
-            f"Paired-Wan-r1-low-step{saved['step']:08d}-state",
-            f"Paired-Wan-r1-low-step{stop['step']:08d}-state",
+        assert sorted(path.name for path in state_directory.glob("*-step*-low-state")) == [
+            f"Paired-Wan-r1-step{saved['step']:08d}-low-state",
+            f"Paired-Wan-r1-step{stop['step']:08d}-low-state",
         ]
         states = {state["counts"]["low"]: state for state in service.saved_states(run["id"]) if state["valid"]}
         assert sorted(states) == [saved["step"], stop["step"]]

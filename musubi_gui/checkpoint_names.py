@@ -5,8 +5,15 @@ from pathlib import Path
 from typing import Any
 
 
+def expert_parts(name: str) -> tuple[str, str]:
+    # Frozen plans may still use the older expert-before-step layout.
+    stem, _, ending = name.rpartition("-step")
+    return stem, "-" + ending.split("-", 1)[1] if "-" in ending else ""
+
+
 def expert_step_name(final_name: str, offset: int, step: int) -> str:
-    return f"{final_name.rsplit('-step', 1)[0]}-step{offset + step:08d}"
+    stem, expert = expert_parts(final_name)
+    return f"{stem}-step{offset + step:08d}{expert}"
 
 
 def training_saves(stage: dict[str, Any], output: Path, suffix: str, step_offset: int = 0) -> list[tuple[int, Path]]:
@@ -18,9 +25,9 @@ def training_saves(stage: dict[str, Any], output: Path, suffix: str, step_offset
     name = args[args.index("--output_name") + 1]
     total = int(args[args.index("--max_train_steps") + 1])
     offset = stage.get("training", {}).get("checkpoint_step_offset")
-    stem = name.rsplit("-step", 1)[0] if offset is not None else name
+    stem, expert = expert_parts(name) if offset is not None else (name, "")
     saves = []
-    pattern = re.compile(re.escape(stem) + r"-step(\d+)" + re.escape(suffix))
+    pattern = re.compile(re.escape(stem) + r"-step(\d+)" + re.escape(expert + suffix))
     for path in output.glob(f"{stem}*{suffix}"):
         match = pattern.fullmatch(path.name)
         if match:

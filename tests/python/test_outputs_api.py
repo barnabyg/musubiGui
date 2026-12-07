@@ -132,6 +132,19 @@ def test_downloaded_checkpoints_are_named_after_the_job_and_files_stay_unchanged
     assert outputs["wan-abc.safetensors"]["path"] == "wan-abc.safetensors"
 
 
+def test_scan_forgets_indexed_final_duplicate_without_retention(tmp_path: Path) -> None:
+    client, service = output_client(tmp_path)
+    run = submit_run(service, tmp_path, "duplicate")
+    run_id = str(run["id"])
+    duplicate = tmp_path / "output" / "duplicate" / "wan-step00000002.safetensors"
+    checkpoint(duplicate)
+    route = f"/api/runs/{run_id}/outputs"
+    assert [item["name"] for item in client.get(route).json()["outputs"]] == [duplicate.name]
+    duplicate.unlink()
+    service.store.update(run_id, lambda record: record.update(removed_duplicates=[duplicate.name]))
+    assert client.get(route).json()["outputs"] == []
+
+
 def test_stopping_after_pruning_indexed_step_checkpoints_keeps_remaining_outputs(tmp_path: Path) -> None:
     client, service = output_client(tmp_path)
     run = submit_run(service, tmp_path, "pruned")
@@ -182,11 +195,15 @@ def test_download_names_are_safe_on_windows(name: str, expected: str) -> None:
         "-high-phase00000020-step00000010",
         "-high-step00000010",
         "-low-step00000010",
+        "-step00000010-low",
+        "-step00000010-high",
     ],
 )
 def test_job_names_do_not_pass_for_paired_checkpoint_suffixes(suffix: str) -> None:
     job = {"name": "Job-low-phase123", "revision": 2}
     expected = suffix.replace("00000020", "20").replace("00000010", "10")
+    if suffix.endswith(("-low", "-high")):
+        expected = suffix
     assert (
         download_name(job, Path(f"Job-low-phase123-r2{suffix}.safetensors"))
         == f"Job-low-phase123-r2{expected}.safetensors"
