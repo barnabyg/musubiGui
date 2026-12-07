@@ -351,6 +351,10 @@ def test_a_video_only_h3_jobs_arguments_match_a_fixed_regression_value() -> None
     stages = build_stages(job, settings, Path("run"), Path("cache"), {"video"})
     train = next(stage for stage in stages if stage.name == "train")
     assert train.args[train.args.index("--output_name") + 1] == "n-r1"
+    # Check export precision separately from the original recipe, which predates this flag.
+    precision = train.args.index("--save_precision")
+    assert train.args[precision + 1] == "fp16"
+    del train.args[precision : precision + 2]
     # Normalize the frozen Run's filename and layout changes, preserving the original recipe regression check.
     output = Path("run")
     checkpoint = output / "n-r1.safetensors"

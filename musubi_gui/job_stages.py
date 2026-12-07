@@ -75,6 +75,7 @@ def stage_templates(job: Job, settings: Settings, run: Path, cache: Path, kinds:
                 ("--gradient_accumulation_steps", config.gradient_accumulation),
                 ("--blocks_to_swap", config.blocks_to_swap),
                 ("--save_every_n_steps", config.save_every),
+                ("--save_precision", config.save_precision),
                 ("--seed", config.seed),
                 ("--output_name", output_name),
             ]:

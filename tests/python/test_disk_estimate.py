@@ -22,6 +22,7 @@ def wan_trial_config(**changes: object) -> JobConfig:
         "rank": 16,
         "steps": 200,
         "save_every": 100,
+        "save_precision": "fp32",
         "save_state": True,
     }
     return smoke_config("wan").model_copy(update={**values, **changes})
@@ -41,9 +42,25 @@ def test_wan_estimate_matches_the_measured_production_trial() -> None:
     assert estimate["output_root"] == pytest.approx(3.75 * GB, rel=0.01)
 
 
+@pytest.mark.parametrize("precision", ["fp16", "bf16"])
+def test_export_precision_only_reduces_checkpoint_storage(precision: str) -> None:
+    full = estimate_disk("wan", wan_trial_config(), [], media_bytes=0)
+    smaller = estimate_disk("wan", wan_trial_config(save_precision=precision), [], media_bytes=0)
+    assert smaller["checkpoints"] == pytest.approx(full["checkpoints"] / 2, rel=0.001)
+    assert smaller["states"] == full["states"]
+
+
 def test_h3_estimate_matches_measured_rank_eight_and_both_measured_geometries() -> None:
     config = smoke_config("h3").model_copy(
-        update={"width": 640, "height": 352, "rank": 8, "steps": 20, "save_every": 10, "save_state": True}
+        update={
+            "width": 640,
+            "height": 352,
+            "rank": 8,
+            "steps": 20,
+            "save_every": 10,
+            "save_state": True,
+            "save_precision": "fp32",
+        }
     )
     estimate = estimate_disk("h3", config, [clip()] * 20, media_bytes=16_723_061)
     assert estimate["checkpoints"] == 3 * 149_165_288

@@ -96,9 +96,10 @@ def estimate_disk(family: str, config: "JobConfig", items: list[dict[str, Any]],
             else:
                 saves = sum(phase.steps // config.save_every + 1 for phase in phases)
     offset, per_rank = CHECKPOINT_BYTES[family]
-    checkpoint = offset + per_rank * max(0, config.rank)
-    checkpoints = saves * checkpoint
-    states = int(checkpoints * STATE_TO_CHECKPOINT) if config.save_state else 0
+    fp32_weights = per_rank * max(0, config.rank)
+    exported_weights = fp32_weights if config.save_precision == "fp32" else fp32_weights // 2
+    checkpoints = saves * (offset + exported_weights)
+    states = int(saves * (offset + fp32_weights) * STATE_TO_CHECKPOINT) if config.save_state else 0
     from musubi_gui.sampling import native_preview_frames, sample_geometry
 
     width, height, frames = sample_geometry(config)

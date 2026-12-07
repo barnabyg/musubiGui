@@ -77,6 +77,8 @@ def test_optimizer_reaches_training_and_restore_keeps_original_optimizer(tmp_pat
     job = store.get(next(job["id"] for job in fixture["jobs"] if job["family"] == family))
     draft = as_draft(job)
     draft.config.optimizer = "AdamW8bit"
+    assert draft.config.save_precision == "fp16"
+    draft.config.save_precision = "bf16"
     if family == "wan":
         draft.config.timestep_sampling = "sigmoid"
         draft.config.sigmoid_scale = 1.5
@@ -86,6 +88,8 @@ def test_optimizer_reaches_training_and_restore_keeps_original_optimizer(tmp_pat
     assert review["valid"], review["errors"]
     args = next(stage["args"] for stage in review["stages"] if stage["name"] == "train")
     assert args[args.index("--optimizer_type") + 1] == "AdamW8bit"
+    assert args[args.index("--save_precision") + 1] == "bf16"
+    assert "--save_state" in args
     service = RunService(root, fixture_mode=True, device_path=tmp_path / "device.sqlite")
     try:
         run = service.prepare(saved.id)

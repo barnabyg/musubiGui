@@ -19,6 +19,9 @@ test('checkpoint retention persists and review explains protected saves', async 
       exact: true,
     });
     await page.getByRole('tab', { name: 'Advanced', exact: true }).click();
+    const precision = page.getByLabel('LoRA save precision', { exact: true });
+    await expect(precision).toHaveValue('fp16');
+    await precision.selectOption('fp32');
     await expect(retention).toHaveValue('0');
     await retention.fill('2');
     await page.getByRole('button', { name: 'Save draft', exact: true }).click();
@@ -26,6 +29,7 @@ test('checkpoint retention persists and review explains protected saves', async 
     await page.reload();
 
     await page.getByRole('tab', { name: 'Advanced', exact: true }).click();
+    await expect(precision).toHaveValue('fp32');
     await expect(retention).toHaveValue('2');
     await page
       .getByRole('button', { name: 'Review configuration', exact: true })

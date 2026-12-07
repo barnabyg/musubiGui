@@ -52,6 +52,7 @@ class JobConfig(BaseModel):
     block_swap_h2d_only: bool = False
     audio_policy: Literal["require", "allow-missing"] = "require"
     save_every: int = 1
+    save_precision: Literal["fp16", "bf16", "fp32"] = "fp16"
     keep_checkpoints: int = 0
     save_state: bool = False
     sample_enabled: bool = True
@@ -341,6 +342,7 @@ def conversion_draft(job: Job, family: Family) -> JobDraft:
             "gradient_accumulation",
             "gradient_checkpointing",
             "save_every",
+            "save_precision",
             "save_state",
             "sample_enabled",
             "preview_every",

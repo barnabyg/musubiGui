@@ -311,6 +311,7 @@ export function JobReview({
         )}
         <PreviewMemory stages={review.stages} />
         <p>Optimizer: {review.optimizer}</p>
+        <p>LoRA save precision: {job.config.save_precision.toUpperCase()}</p>
         <p>
           Timestep strategy: {review.timestep_sampling}
           {Object.entries(review.timestep_parameters).map(([key, value]) => (

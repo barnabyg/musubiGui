@@ -432,6 +432,30 @@ export function JobControls({
           </>
         )}
         <h2>Checkpoints</h2>
+        <label className="field">
+          LoRA save precision
+          <select
+            id={fieldId('save_precision')}
+            aria-label="LoRA save precision"
+            value={job.config.save_precision}
+            disabled={busy}
+            onChange={(event) =>
+              config(
+                'save_precision',
+                event.target.value as JobConfig['save_precision'],
+              )
+            }
+          >
+            <option value="fp16">FP16 (default)</option>
+            <option value="bf16">BF16</option>
+            <option value="fp32">FP32</option>
+          </select>
+          <small>
+            FP16 and BF16 use about half the space of FP32. Saved training state
+            keeps its original precision.
+          </small>
+          {fields.resumeHint('save_precision')}
+        </label>
         <div className="number-row">
           {number('Save every N steps', 'save_every')}
           {job.config.recipe === 'alternating' &&

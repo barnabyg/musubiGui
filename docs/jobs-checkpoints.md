@@ -3,9 +3,17 @@
 Checkpoint retention and the disk estimate in review. [Jobs](jobs.md) lists the other job
 topics.
 
+## LoRA save precision
+
+Under **Advanced → Checkpoints**, choose FP16 (default), BF16 or FP32.
+Jobs without a saved choice use FP16. Both 16-bit formats roughly halve LoRA
+file sizes. The trainer converts a copy for each export. Training weights and
+resumable state retain their original precision. You can change this setting
+when resuming with an updated job. Existing files stay unchanged.
+
 ## Checkpoint retention
 
-In the Checkpoints tab, set **Maximum checkpoint saves to keep**.
+Under **Advanced → Checkpoints**, set **Maximum checkpoint saves to keep**.
 Zero (the default, including older jobs) keeps unlimited history. A positive value keeps
 that many historical saves per expert plus the newest/final save. A save includes its
 LoRA and optimizer/training state when enabled. Wan protects the latest restorable pair,
@@ -102,8 +110,8 @@ The estimate uses sizes measured on the target PC
 ([Wan](reference/wan.md#measured-disk-use), [H3](reference/h3.md#measured-disk-use),
 [Qwen-Image 2.1](reference/qwen21.md#measurements)):
 
-- Checkpoints are linear in rank for each model. Each saved state is 3.0014 times its
-  checkpoint.
+- Checkpoint weight size scales with rank and export precision. Each saved state is
+  estimated at 3.0014 times the equivalent FP32 checkpoint size.
 - The save count is `floor(steps / save_every) + 1`. This is the peak: when the last step
   falls on the interval, the duplicate exists until training succeeds and it is removed,
   so a successful Run keeps one set fewer. New alternating Wan Runs write that final
@@ -128,6 +136,6 @@ Its limits:
   still run out if the space is used in the meantime.
 
 Compared with run `fb66e3d3` in #26 (Wan, 832×480, 33 frames, rank 16, 200 steps, saving
-every 100 with state), the estimate gives 83 MB of caches against 83 MB measured, 921 MB
+every 100 with state and FP32 exports), the estimate gives 83 MB of caches against 83 MB measured, 921 MB
 of checkpoints against 921 MB, and 2.76 GB of states against 2.76 GB. The sample is
 estimated at 3.3 MB against 0.9 MB measured.
