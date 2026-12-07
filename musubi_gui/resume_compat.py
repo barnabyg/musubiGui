@@ -35,6 +35,7 @@ EDITABLE: dict[str, str] = {
     "sample_memory_policy": "Generation memory policy",
     "preview_every": "Preview every N steps",
     "save_every": "Save every N steps",
+    "save_precision": "LoRA save precision",
     "keep_checkpoints": "Keep checkpoints",
     "blocks_to_swap": "Blocks to swap",
     "gradient_checkpointing": "Gradient checkpointing",

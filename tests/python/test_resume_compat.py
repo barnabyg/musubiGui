@@ -50,6 +50,7 @@ EDITABLE_CHANGES = {
     "sample_memory_policy": "conservative",
     "preview_every": 50,
     "save_every": 25,
+    "save_precision": "bf16",
     "keep_checkpoints": 2,
     "blocks_to_swap": 30,
     "gradient_checkpointing": False,

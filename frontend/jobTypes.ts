@@ -33,6 +33,7 @@ export type JobConfig = {
   block_swap_h2d_only: boolean;
   audio_policy: 'require' | 'allow-missing';
   save_every: number;
+  save_precision: 'fp16' | 'bf16' | 'fp32';
   keep_checkpoints: number;
   save_state: boolean;
   sample_enabled: boolean;
