@@ -10,8 +10,8 @@ that dataset selected once. Failed caption saves keep the gallery open for repai
 Missing folders, scans that have not finished and datasets without valid included
 media explain what to fix before creating a job. Existing jobs stay independent.
 
-For H3, this handoff enables **Enable bucketing** and **Do not upscale buckets**
-when an included video differs from the default training shape. This preserves
+New Wan, H3 and Qwen-Image 2.1 jobs enable bucketing without upscaling by default.
+For H3, this preserves
 the portrait and landscape outputs of H3 video preparation. Existing saved jobs
 retain their settings; Review warns if fixed-size training would crop videos of
 a different shape. Portrait and mixed-orientation GPU training remain unmeasured
