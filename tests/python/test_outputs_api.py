@@ -132,6 +132,19 @@ def test_downloaded_checkpoints_are_named_after_the_job_and_files_stay_unchanged
     assert outputs["wan-abc.safetensors"]["path"] == "wan-abc.safetensors"
 
 
+def test_scan_forgets_indexed_final_duplicate_without_retention(tmp_path: Path) -> None:
+    client, service = output_client(tmp_path)
+    run = submit_run(service, tmp_path, "duplicate")
+    run_id = str(run["id"])
+    duplicate = tmp_path / "output" / "duplicate" / "wan-step00000002.safetensors"
+    checkpoint(duplicate)
+    route = f"/api/runs/{run_id}/outputs"
+    assert [item["name"] for item in client.get(route).json()["outputs"]] == [duplicate.name]
+    duplicate.unlink()
+    service.store.update(run_id, lambda record: record.update(removed_duplicates=[duplicate.name]))
+    assert client.get(route).json()["outputs"] == []
+
+
 def test_stopping_after_pruning_indexed_step_checkpoints_keeps_remaining_outputs(tmp_path: Path) -> None:
     client, service = output_client(tmp_path)
     run = submit_run(service, tmp_path, "pruned")

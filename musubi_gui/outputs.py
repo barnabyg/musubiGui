@@ -196,8 +196,8 @@ class OutputBrowser:
             if run["status"] == "deleting":
                 return self._result(run, {}, [BEING_DELETED])
             entries = self._load(run_id)
-            if is_paired(run) or run.get("retention"):
-                # Phase-end deduplication intentionally removes interval-save aliases.
+            if run.get("removed_duplicates") or run.get("retention"):
+                # Deduplication intentionally removes interval-save aliases.
                 # They may have been observed while training, but are not missing outputs.
                 removed = (
                     set(run.get("removed_duplicates", []))
