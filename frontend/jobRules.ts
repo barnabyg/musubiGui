@@ -3,6 +3,8 @@
 import {
   type Family,
   familyComponents,
+  familyNames,
+  imageOnlyFamily,
   geometryStep as geometry,
   maxBlocksToSwap as maxBlocks,
 } from './families';
@@ -50,6 +52,8 @@ export function fieldProblems(
   hasVideos = true,
 ) {
   const problems: Record<string, string> = {};
+  if (family === 'flux2' && config.timestep_sampling !== 'flux2_shift')
+    problems.timestep_sampling = 'Choose FLUX.2 shift.';
   if (family === 'h3' && config.timestep_sampling !== 'uniform')
     problems.timestep_sampling = 'The pinned H3 trainer supports Uniform only.';
   if (
@@ -89,24 +93,24 @@ export function fieldProblems(
       (!Number.isInteger(frames) ||
         (family === 'wan'
           ? frames < 1 || (frames - 1) % 4
-          : family === 'qwen21'
+          : imageOnlyFamily(family)
             ? frames !== 1
             : frames < 124 || frames > 345 || (frames - 5) % 17))
     )
       problems.sample_frames =
         family === 'wan'
           ? 'Choose a duration giving 4*n+1 frames at 16 fps, or an image sample.'
-          : family === 'qwen21'
-            ? 'Qwen-Image 2.1 samples are single images.'
+          : imageOnlyFamily(family)
+            ? `${familyNames[family]} samples are single images.`
             : 'Choose 124–345 frames in steps of 17 at 24 fps (about 5.167–14.375 seconds).';
   }
   const step = geometry[family];
   for (const key of ['width', 'height'] as const)
     if (config[key] < 64 || config[key] % step)
       problems[key] = `Enter at least 64, in multiples of ${step}.`;
-  if (family === 'qwen21') {
+  if (imageOnlyFamily(family)) {
     if (config.frames !== 1)
-      problems.frames = 'Qwen-Image 2.1 trains on single images.';
+      problems.frames = `${familyNames[family]} trains on single images.`;
   } else if (needsFrames && family === 'wan') {
     if (config.frames < 1 || (config.frames - 1) % 4)
       problems.frames = 'Wan needs 4*n+1 frames, such as 33.';

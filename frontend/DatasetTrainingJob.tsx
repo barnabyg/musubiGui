@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { apiClient } from './api';
-import { familyNames } from './families';
+import { families, familyNames, imageOnlyFamily } from './families';
 import type { Dataset } from './Datasets';
 import type { Job, JobConfig } from './jobTypes';
 
@@ -86,32 +86,22 @@ export function DatasetTrainingJob({
           default training shape.
         </p>
         {reason && <p id={reasonId}>{reason}</p>}
-        <button
-          disabled={busy || creating || !!reason}
-          aria-describedby={reason ? reasonId : undefined}
-          onClick={() => void create('wan')}
-        >
-          Create Wan job
-        </button>{' '}
-        <button
-          disabled={busy || creating || !!reason}
-          aria-describedby={reason ? reasonId : undefined}
-          onClick={() => void create('h3')}
-        >
-          Create H3 job
-        </button>
-        {dataset.counts.videos === 0 && dataset.counts.images > 0 && (
-          <>
-            {' '}
+        {families
+          .filter(
+            (family) =>
+              !imageOnlyFamily(family) ||
+              (dataset.counts.videos === 0 && dataset.counts.images > 0),
+          )
+          .map((family) => (
             <button
+              key={family}
               disabled={busy || creating || !!reason}
               aria-describedby={reason ? reasonId : undefined}
-              onClick={() => void create('qwen21')}
+              onClick={() => void create(family)}
             >
-              Create Qwen-Image 2.1 job
+              Create {familyNames[family]} job
             </button>
-          </>
-        )}
+          ))}
         {creating && <p role="status">Saving captions and creating draft…</p>}
         {error && <p role="alert">{error}</p>}
       </div>

@@ -21,7 +21,8 @@ export type JobConfig = {
   alpha: number;
   learning_rate: number;
   optimizer: 'AdamW' | 'AdamW8bit';
-  timestep_sampling: 'shift' | 'sigmoid' | 'uniform' | 'qwen_shift';
+  timestep_sampling:
+    'shift' | 'sigmoid' | 'uniform' | 'qwen_shift' | 'flux2_shift';
   sigmoid_scale: number;
   discrete_flow_shift: number;
   steps: number;

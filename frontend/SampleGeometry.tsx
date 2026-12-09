@@ -1,3 +1,4 @@
+import { imageOnlyFamily } from './families';
 import { useState } from 'react';
 import type { JobFields } from './jobFields';
 import { fieldId } from './jobRules';
@@ -38,7 +39,10 @@ export function SampleGeometry({
       : String(Number((frames / fps).toFixed(6)));
   return (
     <fieldset>
-      <legend>Sample and preview resolution &amp; duration</legend>
+      <legend>
+        Sample and preview resolution
+        {!imageOnlyFamily(job.family) && ' & duration'}
+      </legend>
       <p>
         Previews and the final sample share these settings. Set their resolution
         here independently of dataset training resolutions. Dimensions left at
@@ -97,45 +101,47 @@ export function SampleGeometry({
           Image sample (one frame)
         </label>
       )}
-      {job.family !== 'qwen21' && (job.family !== 'wan' || frames !== 1) && (
-        <div className="field number-field">
-          <label htmlFor={fieldId('sample_frames')}>
-            Sample duration (seconds)
-          </label>
-          <input
-            id={fieldId('sample_frames')}
-            type="number"
-            step="any"
-            disabled={busy}
-            value={text}
-            {...fields.problemProps('sample_frames')}
-            onChange={(event) => {
-              const seconds = Number(event.target.value);
-              const interval = job.family === 'wan' ? 4 : 17;
-              const offset = job.family === 'wan' ? 1 : 5;
-              const next =
-                seconds > 0
-                  ? Math.round((seconds * fps - offset) / interval) * interval +
-                    offset
-                  : 0;
-              setDurationDraft({
-                jobId: job.id,
-                frames: next,
-                text: event.target.value,
-              });
-              config('sample_frames', next);
-            }}
-          />
-          {fields.problemText('sample_frames')}
-          <small>
-            Rounded to the nearest supported frame count at {fps} fps.{' '}
-            {job.family === 'wan'
-              ? '4*n+1 frames.'
-              : '17*n+5 frames, from 124 to 345.'}
-          </small>
-        </div>
-      )}
-      {job.family !== 'qwen21' && (
+      {!imageOnlyFamily(job.family) &&
+        (job.family !== 'wan' || frames !== 1) && (
+          <div className="field number-field">
+            <label htmlFor={fieldId('sample_frames')}>
+              Sample duration (seconds)
+            </label>
+            <input
+              id={fieldId('sample_frames')}
+              type="number"
+              step="any"
+              disabled={busy}
+              value={text}
+              {...fields.problemProps('sample_frames')}
+              onChange={(event) => {
+                const seconds = Number(event.target.value);
+                const interval = job.family === 'wan' ? 4 : 17;
+                const offset = job.family === 'wan' ? 1 : 5;
+                const next =
+                  seconds > 0
+                    ? Math.round((seconds * fps - offset) / interval) *
+                        interval +
+                      offset
+                    : 0;
+                setDurationDraft({
+                  jobId: job.id,
+                  frames: next,
+                  text: event.target.value,
+                });
+                config('sample_frames', next);
+              }}
+            />
+            {fields.problemText('sample_frames')}
+            <small>
+              Rounded to the nearest supported frame count at {fps} fps.{' '}
+              {job.family === 'wan'
+                ? '4*n+1 frames.'
+                : '17*n+5 frames, from 124 to 345.'}
+            </small>
+          </div>
+        )}
+      {!imageOnlyFamily(job.family) && (
         <button
           type="button"
           disabled={busy || job.config.sample_frames == null}
