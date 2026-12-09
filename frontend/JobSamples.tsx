@@ -1,3 +1,4 @@
+import { imageOnlyFamily } from './families';
 import { JobSection } from './JobSection';
 import type { JobFields } from './jobFields';
 import { SampleGeometry } from './SampleGeometry';
@@ -25,8 +26,9 @@ export function JobSamples({
       <h2>Samples</h2>
       <p>
         Periodic previews and the final sample share the prompt, seed, inference
-        steps and resolution. They can be enabled independently; effective
-        durations are shown below.
+        steps and resolution. Enable either or both.
+        {!imageOnlyFamily(job.family) &&
+          ' Effective durations are shown below.'}
       </p>
       <p className="hint">
         Standalone previews and final samples select their GPU memory preset
@@ -82,6 +84,11 @@ export function JobSamples({
             />
             {fields.problemText('sample_prompt')}
           </label>
+          {job.family === 'flux2' && (
+            <p className="hint">
+              FLUX.2 [dev] uses guidance 4 and encodes the prompt on the CPU.
+            </p>
+          )}
           {fields.number('Sample inference steps', 'sample_steps')}
           <SampleGeometry
             job={job}

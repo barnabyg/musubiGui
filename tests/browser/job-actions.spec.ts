@@ -49,6 +49,7 @@ test('the action bar stays visible, identity comes first and rare actions are in
       'Duplicate job',
       'Change model to H3 T2VA',
       'Change model to Qwen-Image 2.1 T2I',
+      'Change model to FLUX.2 [dev] T2I',
       'Archive job',
       'Delete job',
       'Import / export configuration',

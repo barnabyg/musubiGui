@@ -271,6 +271,9 @@ main.dataset-editor-shell {
   border-radius: var(--radius-sm);
   z-index: 6;
 }
+.dataset-training-job button {
+  margin: var(--space-1);
+}
 .dataset-topbar-actions .has-filters {
   color: var(--color-accent-strong);
   border-color: var(--color-accent);

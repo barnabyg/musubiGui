@@ -88,9 +88,11 @@ export function JobEssentials({
           Images train as single frames.{' '}
           {job.family === 'h3'
             ? 'H3 image training is experimental; using the result for video is unvalidated.'
-            : job.family === 'qwen21'
-              ? 'Qwen-Image 2.1 trains on images only; upstream marks it experimental.'
-              : 'You can add a video dataset to train on images and videos together.'}
+            : job.family === 'flux2'
+              ? 'FLUX.2 [dev] image training is experimental. Mistral encodes captions on the CPU and used about 46 GiB of RAM on the target PC.'
+              : job.family === 'qwen21'
+                ? 'Qwen-Image 2.1 trains on images only; upstream marks it experimental.'
+                : 'You can add a video dataset to train on images and videos together.'}
         </p>
       )}
       {fields.number(
