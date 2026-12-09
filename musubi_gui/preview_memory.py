@@ -15,12 +15,12 @@ if TYPE_CHECKING:
 
 GIB = 1024**3
 # Qwen-Image 2.1 has no measured preview profile yet, so it always takes its conservative preset.
-MAX_BLOCKS = {"wan": 38, "h3": 48, "qwen21": 31}
+MAX_BLOCKS = {"wan": 38, "h3": 48, "qwen21": 31, "flux2": 29}
 FALLBACK_BLOCKS = MAX_BLOCKS
-BASELINE_BLOCKS = {"wan": 36, "h3": 48, "qwen21": 31}
+BASELINE_BLOCKS = {"wan": 36, "h3": 48, "qwen21": 31, "flux2": 29}
 RESERVE_BYTES = 5 * GIB
 # Qwen-Image 2.1 previews were measured at rank 16 (qwen21-capacity.json), without an automatic profile.
-MAX_QUALIFIED_RANK = {"wan": 8, "h3": 4, "qwen21": 16}
+MAX_QUALIFIED_RANK = {"wan": 8, "h3": 4, "qwen21": 16, "flux2": 8}
 MAX_QUALIFIED_SAMPLE_STEPS = 4
 MAX_QUALIFIED_PROMPT_CHARACTERS = 256
 

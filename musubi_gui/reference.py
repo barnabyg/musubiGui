@@ -15,9 +15,10 @@ from typing import Any
 
 import psutil
 
-from musubi_gui import qwen21_processor
+from musubi_gui import flux2_processor, qwen21_processor
 from musubi_gui.diagnostics import training_environment, upstream_revision
-from musubi_gui.families import FAMILIES
+from musubi_gui.families import FAMILIES, IMAGE_ONLY
+from musubi_gui.flux2 import flux2_stages, text_shards, validate_flux2
 from musubi_gui.h3 import h3_stages, validate_h3
 from musubi_gui.qwen21 import qwen21_stages, validate_qwen21
 from musubi_gui.recipe import UPSTREAM, Stage, python_args, reference_environment
@@ -26,8 +27,8 @@ from musubi_gui.safetensors_file import safetensors_header
 from musubi_gui.settings import Settings, atomic_json, managed_settings, validate_paths, within_root
 from musubi_gui.wan import validate_wan, wan_stages
 
-VALIDATORS = {"wan": validate_wan, "h3": validate_h3, "qwen21": validate_qwen21}
-STAGES = {"wan": wan_stages, "h3": h3_stages, "qwen21": qwen21_stages}
+VALIDATORS = {"wan": validate_wan, "h3": validate_h3, "qwen21": validate_qwen21, "flux2": validate_flux2}
+STAGES = {"wan": wan_stages, "h3": h3_stages, "qwen21": qwen21_stages, "flux2": flux2_stages}
 
 
 def model_identity(path: Path) -> dict[str, Any]:
@@ -153,7 +154,7 @@ def dataset_config(run: Path, cache: Path, family: str) -> None:
     def quote(path: Path) -> str:
         return json.dumps(path.as_posix(), ensure_ascii=False)
 
-    if family == "qwen21":
+    if family in IMAGE_ONLY:
         (run / "dataset.toml").write_text(
             f'[general]\nresolution = [512, 512]\nbatch_size = 1\nenable_bucket = false\n\n[[datasets]]\nimage_directory = {quote(run / "fixture")}\ncache_directory = {quote(cache / "dataset")}\ncaption_extension = ".txt"\n',
             encoding="utf-8",
@@ -217,6 +218,11 @@ def execute(family: str, settings: Settings, plan_only: bool, timeout: int) -> t
             for name, value in settings.models.items()
             if name.startswith(family + "_") and value
         }
+        if family == "flux2":
+            evidence["models"]["flux2_text"]["shards"] = [
+                model_identity(path) for path in text_shards(Path(settings.models["flux2_text"]))
+            ]
+            evidence["processor_revision"] = flux2_processor.REVISION
         dataset_config(run, cache, family)
         stages = STAGES[family](settings, run, cache)
         evidence["plan"] = [{"name": stage.name, "args": stage.args} for stage in stages]
@@ -229,6 +235,9 @@ def execute(family: str, settings: Settings, plan_only: bool, timeout: int) -> t
             cache,
             qwen21_processor.model_processor(settings.models.get("qwen21_text", "")),
         )
+        if family == "flux2":
+            flux2_processor.seed_run(cache)
+            offline = True
         evidence["hub_offline"] = offline
         evidence["status"] = "running"
         for stage in stages:
@@ -248,7 +257,7 @@ def execute(family: str, settings: Settings, plan_only: bool, timeout: int) -> t
                     )
                 evidence["audio_supervision_fraction"] = float(fraction.group(1))
         checkpoint = run / "checkpoints" / f"{family}-reference.safetensors"
-        samples = sorted((run / "samples").glob("*.png" if family == "qwen21" else "*.mp4"))
+        samples = sorted((run / "samples").glob("*.png" if family in IMAGE_ONLY else "*.mp4"))
         if not checkpoint.is_file() or not samples:
             raise ValueError("The scenario exited without the expected final checkpoint and sample.")
         inspect_stage = Stage(

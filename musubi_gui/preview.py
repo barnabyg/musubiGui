@@ -26,6 +26,7 @@ def preview_prompt(job: "Job") -> list[dict[str, Any]]:
             "height": height,
             "frame_count": frames,
             "sample_steps": config.sample_steps,
+            **({"guidance_scale": config.sample_guidance} if job.family == "flux2" else {}),
         }
     ]
 
@@ -41,6 +42,9 @@ def preview_arguments(job: "Job", settings: Settings, run: Path) -> list[str]:
         args.extend(
             ["--t5", settings.models["wan_t5"], "--fp8_t5", "--vae", settings.models["wan_vae"], "--vae_cache_cpu"]
         )
+    elif job.family == "flux2":
+        # The training recipe already supplies the autoencoder and Mistral weights.
+        return args
     elif job.family == "qwen21":
         args.extend(
             ["--text_encoder", settings.models["qwen21_text"], "--fp8_vl", "--vae", settings.models["qwen21_vae"]]

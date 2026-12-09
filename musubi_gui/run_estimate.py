@@ -32,6 +32,7 @@ def freeze_training_timing(stage: dict[str, Any], family: str, directory: Path) 
                     "wan_train_network.py",
                     "minimax_h3_train_network.py",
                     "qwen_image_21_train_network.py",
+                    "flux_2_train_network.py",
                 }
             ),
             None,

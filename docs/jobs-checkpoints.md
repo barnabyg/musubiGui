@@ -108,7 +108,7 @@ space is free.
 
 The estimate uses sizes measured on the target PC
 ([Wan](reference/wan.md#measured-disk-use), [H3](reference/h3.md#measured-disk-use),
-[Qwen-Image 2.1](reference/qwen21.md#measurements)):
+[Qwen-Image 2.1](reference/qwen21.md#measurements), [FLUX.2 dev](reference/flux2.md#measurements)):
 
 - Checkpoint weight size scales with rank and export precision. Each saved state is
   estimated at 3.0014 times the equivalent FP32 checkpoint size.

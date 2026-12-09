@@ -29,6 +29,7 @@ EDITABLE: dict[str, str] = {
     "sample_enabled": "Generate a final sample",
     "sample_prompt": "Sample prompt",
     "sample_steps": "Sample inference steps",
+    "sample_guidance": "Sample guidance",
     "sample_width": "Sample width",
     "sample_height": "Sample height",
     "sample_frames": "Sample frames",

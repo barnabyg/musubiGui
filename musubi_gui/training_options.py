@@ -5,6 +5,7 @@ import subprocess  # nosec B404
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
+from musubi_gui.families import IMAGE_ONLY
 from musubi_gui.settings import Settings
 
 if TYPE_CHECKING:
@@ -14,7 +15,7 @@ if TYPE_CHECKING:
 def timestep_range_policy(job: "Job") -> Literal["original", "bounded", "shared-av"]:
     if job.family == "h3":
         return "shared-av"
-    if job.family == "qwen21":
+    if job.family in IMAGE_ONLY:
         return "original"
     config = job.config
     return (

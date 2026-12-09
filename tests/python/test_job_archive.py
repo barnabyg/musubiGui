@@ -117,6 +117,8 @@ def test_an_archived_job_cannot_be_changed_or_used_as_a_preset_source(tmp_path: 
         "measured-h3-640x352x124-r8",
         "smoke-wan-paired",
         "smoke-h3",
+        "smoke-flux2",
+        "measured-flux2-1024x1024-r8",
     }
     assert sorted(file.name for file in (tmp_path / "jobs" / job["id"]).iterdir()) == ["1.json"]
 

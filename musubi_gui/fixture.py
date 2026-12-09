@@ -15,7 +15,7 @@ def prepare(root: Path, family: str) -> None:
 
     root.mkdir(parents=True, exist_ok=True)
     caption = "A red square moves across a blue background."
-    if family == "qwen21":
+    if family in {"qwen21", "flux2"}:
         from PIL import Image
 
         for index in range(2):
@@ -73,7 +73,7 @@ def inspect(path: Path) -> dict[str, int]:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("family", choices=["wan", "h3", "qwen21", "inspect"])
+    parser.add_argument("family", choices=["wan", "h3", "qwen21", "flux2", "inspect"])
     parser.add_argument("path", type=Path)
     args = parser.parse_args()
     if args.family == "inspect":

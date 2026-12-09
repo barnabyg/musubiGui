@@ -22,6 +22,7 @@ RESHAPED_IMAGE_ADVICE: dict[Family, str] = {
     "wan": "Enable bucketing to keep the whole image.",
     "h3": "Bucketing with H3 images has not been tried on the target PC, so crop or resize them to this shape instead.",
     # Upstream buckets Qwen-Image 2.1 in 32-pixel steps without exceeding the job's area (bucket.py).
+    "flux2": "Enable bucketing with no upscaling to keep the whole image.",
     "qwen21": "Enable bucketing with no upscaling to keep the whole image.",
 }
 

@@ -9,6 +9,7 @@ import {
   familyNames,
   folderComponents,
   geometryStep,
+  imageOnlyFamily,
   maxBlocksToSwap,
 } from './families';
 import type { JobFields } from './jobFields';
@@ -126,9 +127,9 @@ export function JobIdentity({
                 Wan alternating low/high experts · T2V A14B
               </option>
             </>
-          ) : job.family === 'qwen21' ? (
+          ) : imageOnlyFamily(job.family) ? (
             <option value="text-to-image">
-              Qwen-Image 2.1 text-to-image LoRA
+              {familyNames[job.family]} text-to-image LoRA
             </option>
           ) : (
             <option value="guidance-loss">H3 guidance loss · T2VA</option>
@@ -151,6 +152,13 @@ export function JobIdentity({
                 Optimizer state saving will be enabled.
               </>
             )
+          ) : job.family === 'flux2' ? (
+            <>
+              Experimental LoRA training for captioned images. Choose the
+              original FLUX.2 [dev] weights and the first Mistral shard. Keep
+              all ten shards together. Reference images and Klein models are
+              unsupported.
+            </>
           ) : job.family === 'qwen21' ? (
             <>
               Trains a LoRA on captioned images with the dedicated Qwen-Image
@@ -265,7 +273,7 @@ export function JobControls({
         </div>
         <p className="hint">
           {`${familyNames[job.family]} width and height require multiples of ${geometryStep[job.family]}.`}{' '}
-          {job.family !== 'qwen21' &&
+          {!imageOnlyFamily(job.family) &&
             (!media.imageOnly ||
               job.config.sample_enabled ||
               job.config.preview_every > 0) &&
@@ -386,12 +394,26 @@ export function JobControls({
           'blocks_to_swap',
           job.family === 'wan'
             ? '0–38 of 40 blocks; 36 is the reference default.'
-            : job.family === 'qwen21'
-              ? `0–${maxBlocksToSwap.qwen21} of 32 blocks; upstream rejects 32. Fewer swapped blocks train faster but use more GPU memory.`
-              : '0–48 of 50 blocks; 48 is the reference default and upstream rejects 49. H2D-only swapping is required.',
+            : job.family === 'flux2'
+              ? `0–${maxBlocksToSwap.flux2}. Keep 29 on a 24 GB GPU. Swapping fewer blocks uses more VRAM and did not improve speed in the 1024 px trial.`
+              : job.family === 'qwen21'
+                ? `0–${maxBlocksToSwap.qwen21} of 32 blocks; upstream rejects 32. Fewer swapped blocks train faster but use more GPU memory.`
+                : '0–48 of 50 blocks; 48 is the reference default and upstream rejects 49. H2D-only swapping is required.',
         )}
         {toggle('Gradient checkpointing', 'gradient_checkpointing')}
-        {job.family === 'qwen21' ? (
+        {job.family === 'flux2' ? (
+          job.config.fp8_scaled ? (
+            <p className="hint">
+              The trainer converts the transformer to scaled FP8 at load time.
+            </p>
+          ) : (
+            toggle(
+              'Runtime FP8 scaling',
+              'fp8_scaled',
+              'Required for FLUX.2 [dev].',
+            )
+          )
+        ) : job.family === 'qwen21' ? (
           <>
             {toggle(
               'Runtime FP8 scaling',
@@ -480,6 +502,28 @@ export function JobControls({
   );
 }
 
+function timestepHelp({ family, config }: Job) {
+  const strategy = config.timestep_sampling;
+  if (family === 'flux2')
+    return 'FLUX.2 shift adapts timestep sampling to image size.';
+  if (family === 'h3')
+    return 'The pinned H3 trainer supports Uniform only, sharing one base draw between video and audio.';
+  if (family === 'qwen21') {
+    if (strategy === 'qwen_shift')
+      return 'Shifts a sigmoid distribution by the image size, as Qwen-Image does: larger images favour noisier timesteps.';
+    if (strategy === 'uniform')
+      return 'Equal probability across all timesteps.';
+    if (strategy === 'sigmoid')
+      return 'Concentrates draws around the middle timesteps. Scale controls the spread.';
+    return 'Shifts a sigmoid distribution toward noisier timesteps by a fixed flow shift.';
+  }
+  if (strategy === 'uniform')
+    return 'Equal probability across the active expert’s timestep range.';
+  if (strategy === 'sigmoid')
+    return 'Concentrates draws around the middle of the active expert’s range. Scale controls the spread.';
+  return 'Shifts a sigmoid distribution toward noisier timesteps. The default shift 3 and scale 1 preserve the original recipe.';
+}
+
 export function JobTrainingControls({
   job,
   busy,
@@ -494,6 +538,12 @@ export function JobTrainingControls({
   trainingOptions: TrainingOptions;
 }) {
   const { problemProps, problemText, number } = fields;
+  const fixedStrategy =
+    job.family === 'flux2'
+      ? 'flux2_shift'
+      : job.family === 'h3'
+        ? 'uniform'
+        : null;
   return (
     <>
       <h3>LoRA & optimizer</h3>
@@ -530,10 +580,7 @@ export function JobTrainingControls({
           id={fieldId('timestep_sampling')}
           aria-label="Timestep strategy"
           value={job.config.timestep_sampling}
-          disabled={
-            busy ||
-            (job.family === 'h3' && job.config.timestep_sampling === 'uniform')
-          }
+          disabled={busy || job.config.timestep_sampling === fixedStrategy}
           {...problemProps('timestep_sampling')}
           onChange={(event) =>
             config(
@@ -545,38 +592,23 @@ export function JobTrainingControls({
           {job.family === 'qwen21' && (
             <option value="qwen_shift">Qwen shift</option>
           )}
-          {job.family !== 'h3' && <option value="shift">Shift</option>}
-          {job.family !== 'h3' && <option value="sigmoid">Sigmoid</option>}
-          <option value="uniform">Uniform</option>
-          {job.family === 'h3' &&
-            job.config.timestep_sampling !== 'uniform' && (
-              <option value={job.config.timestep_sampling} disabled>
-                Unsupported: {job.config.timestep_sampling}
-              </option>
-            )}
+          {!fixedStrategy && <option value="shift">Shift</option>}
+          {!fixedStrategy && <option value="sigmoid">Sigmoid</option>}
+          {job.family === 'flux2' ? (
+            <option value="flux2_shift">FLUX.2 shift</option>
+          ) : (
+            <option value="uniform">Uniform</option>
+          )}
+          {fixedStrategy && job.config.timestep_sampling !== fixedStrategy && (
+            <option value={job.config.timestep_sampling} disabled>
+              Unsupported: {job.config.timestep_sampling}
+            </option>
+          )}
         </select>
         {problemText('timestep_sampling')}
-        <small>
-          {job.family === 'h3'
-            ? 'The pinned H3 trainer supports Uniform only, sharing one base draw between video and audio.'
-            : job.config.timestep_sampling === 'qwen_shift'
-              ? 'Shifts a sigmoid distribution by the image size, as Qwen-Image does: larger images favour noisier timesteps.'
-              : job.family === 'qwen21' &&
-                  job.config.timestep_sampling === 'uniform'
-                ? 'Equal probability across all timesteps.'
-                : job.family === 'qwen21' &&
-                    job.config.timestep_sampling === 'sigmoid'
-                  ? 'Concentrates draws around the middle timesteps. Scale controls the spread.'
-                  : job.family === 'qwen21'
-                    ? 'Shifts a sigmoid distribution toward noisier timesteps by a fixed flow shift.'
-                    : job.config.timestep_sampling === 'uniform'
-                      ? 'Equal probability across the active expert’s timestep range.'
-                      : job.config.timestep_sampling === 'sigmoid'
-                        ? 'Concentrates draws around the middle of the active expert’s range. Scale controls the spread.'
-                        : 'Shifts a sigmoid distribution toward noisier timesteps. The default shift 3 and scale 1 preserve the original recipe.'}
-        </small>
+        <small>{timestepHelp(job)}</small>
       </label>
-      {job.family !== 'h3' && job.config.timestep_sampling !== 'uniform' && (
+      {!fixedStrategy && job.config.timestep_sampling !== 'uniform' && (
         <div className="number-row">
           {number(
             'Sigmoid scale',

@@ -10,7 +10,7 @@ that dataset selected once. Failed caption saves keep the gallery open for repai
 Missing folders, scans that have not finished and datasets without valid included
 media explain what to fix before creating a job. Existing jobs stay independent.
 
-New Wan, H3 and Qwen-Image 2.1 jobs enable bucketing without upscaling by default.
+New Wan, H3, FLUX.2 dev and Qwen-Image 2.1 jobs enable bucketing without upscaling by default.
 For H3, this preserves
 the portrait and landscape outputs of H3 video preparation. Existing saved jobs
 retain their settings; Review warns if fixed-size training would crop videos of
@@ -132,6 +132,10 @@ samples still require 124–345 frames in the supported increments, even when
 training on images. Turning both sampling and previews off removes that unused
 length requirement. Images never need supervised audio. H3 image training keeps
 its experimental warning described under [H3 images](#h3-images).
+
+## FLUX.2 dev jobs
+
+Choose datasets of captioned still images. Training, per-dataset overrides and PNG samples use multiples of 16 pixels. New jobs enable bucketing without upscaling. Mistral encodes captions on the CPU. Changing any of its ten shards invalidates the text cache. See the [FLUX.2 dev guide](reference/flux2.md) for model paths and memory requirements.
 
 ## Qwen-Image 2.1 jobs
 

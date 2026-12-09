@@ -6,6 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from musubi_gui.families import IMAGE_ONLY
 from musubi_gui.settings import Settings
 from musubi_gui.wan_pair import PAIRED_RECIPE, alternating_phases, paired_phases
 
@@ -18,13 +19,18 @@ MINIMUM_MARGIN = GB
 MARGIN_FRACTION = 0.1
 # LoRA bytes are linear in rank: Wan rank 8 and 16, H3 rank 4 and 8 (docs/reference).
 # Qwen-Image 2.1 rank 4 and 16 (docs/reference/evidence/qwen21-capacity.json).
-CHECKPOINT_BYTES = {"wan": (136_456, 19_169_495), "h3": (69_832, 18_636_932), "qwen21": (85_891, 10_485_867)}
+CHECKPOINT_BYTES = {
+    "wan": (136_456, 19_169_495),
+    "h3": (69_832, 18_636_932),
+    "qwen21": (85_891, 10_485_867),
+    "flux2": (100_000, 24_375_000),
+}
 # AdamW state holds the weights and two moments: 920,958,520 / 306,848,376 and 447,704,425 / 149,165,288.
 STATE_TO_CHECKPOINT = 3.0014
 # Mean text cache per item and Hugging Face files per Run in the #26 trial.
 # Qwen-Image 2.1 from its reference scenario, with a one-sentence caption.
-TEXT_CACHE_BYTES = {"wan": 397_532, "h3": 491_904, "qwen21": 140_032}
-HUGGING_FACE_BYTES = {"wan": 21_508_498, "h3": 11_505_839, "qwen21": 15_885_038}
+TEXT_CACHE_BYTES = {"wan": 397_532, "h3": 491_904, "qwen21": 140_032, "flux2": 15_728_896}
+HUGGING_FACE_BYTES = {"wan": 21_508_498, "h3": 11_505_839, "qwen21": 15_885_038, "flux2": 20_000_000}
 # Largest measured sample per pixel-frame: the 256x256x17 Wan smoke sample.
 SAMPLE_BYTES_PER_PIXEL_FRAME = 0.25
 # Fixture-mode only, so a browser test can report low free space.
@@ -36,6 +42,9 @@ def _latent_bytes(family: str, config: "JobConfig", frames: int) -> int:
     if family == "wan":
         # 16 channels at 1/8 scale, one latent per four frames, two bytes per value and a safetensors header.
         return 2 * 16 * ((max(1, frames) - 1) // 4 + 1) * (height // 8) * (width // 8) + 216
+    if family == "flux2":
+        # 128 float32 channels at 1/16 scale in the dev reference cache.
+        return 4 * 128 * (height // 16) * (width // 16) + 200
     if family == "qwen21":
         # 64 BF16 channels at 1/16 scale and a safetensors header: 131,368 bytes at 512x512.
         return 2 * 64 * (height // 16) * (width // 16) + 296
@@ -105,7 +114,7 @@ def estimate_disk(family: str, config: "JobConfig", items: list[dict[str, Any]],
     width, height, frames = sample_geometry(config)
     pixels = max(0, width) * max(0, height)
     video_sample = int(pixels * max(0, frames) * SAMPLE_BYTES_PER_PIXEL_FRAME)
-    image_sample = (family == "wan" and frames == 1 and config.sample_frames is not None) or family == "qwen21"
+    image_sample = (family == "wan" and frames == 1 and config.sample_frames is not None) or family in IMAGE_ONLY
     final_sample = 4 * pixels + 4096 if image_sample else video_sample
     samples = final_sample if config.sample_enabled else 0
     if config.preview_every > 0:
@@ -113,7 +122,7 @@ def estimate_disk(family: str, config: "JobConfig", items: list[dict[str, Any]],
         # Native one-frame Wan sampling writes lossless PNGs, not compressed video.
         preview_bytes = (
             4 * pixels + 4096
-            if family == "qwen21"
+            if family in IMAGE_ONLY
             or (family == "wan" and frames == 1 and (image_sample or config.recipe != PAIRED_RECIPE))
             else int(pixels * max(0, preview_frames) * SAMPLE_BYTES_PER_PIXEL_FRAME)
         )

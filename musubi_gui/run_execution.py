@@ -219,7 +219,12 @@ class RunExecution:
         if step_offset := segment_step_offset(self.run, stage):
             # A restored segment continues the original Run's step numbering.
             environment[ENVIRONMENT] = str(step_offset)
-        if seed_wan_tokenizer(self.run):
+        if self.run["job"]["family"] == "flux2" and not self.context.fixture_mode:
+            from musubi_gui import flux2_processor
+
+            flux2_processor.seed_run(Path(self.run["cache"]))
+            environment["HF_HUB_OFFLINE"] = "1"
+        elif seed_wan_tokenizer(self.run):
             environment["HF_HUB_OFFLINE"] = "1"
             log.write("Using the shared Wan tokenizer; Hugging Face Hub access is off for this stage.\n")
             log.flush()

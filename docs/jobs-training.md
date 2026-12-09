@@ -97,26 +97,27 @@ the existing pinned training environment, compatible model paths and CUDA hardwa
 
 ## Default configuration
 
-New Wan job, New H3 job and New Qwen-Image 2.1 job start from a recipe that can produce
-a useful LoRA:
+New drafts use these defaults.
 
-| Control                           | Wan                  | H3            | Qwen-Image 2.1 |
-| --------------------------------- | -------------------- | ------------- | -------------- |
-| Training recipe                   | Alternating high/low | Guidance loss | Text-to-image  |
-| Steps per expert before switching | 100                  | —             | —              |
-| Size                              | 832×480              | 640×352       | 1024×1024      |
-| Frames                            | 33                   | 124           | 1 (images)     |
-| Rank/alpha                        | 16/16                | 8/8           | 16/16          |
-| Training steps                    | 2000                 | 2000          | 2000           |
-| Save every N steps, state         | 100, on              | 100, on       | 100, on        |
-| Sample inference steps            | 20                   | 10            | 20             |
+| Control                           | Wan                  | H3            | Qwen-Image 2.1 | FLUX.2 dev    |
+| --------------------------------- | -------------------- | ------------- | -------------- | ------------- |
+| Training recipe                   | Alternating high/low | Guidance loss | Text-to-image  | Text-to-image |
+| Steps per expert before switching | 100                  | —             | —              | �             |
+| Size                              | 832×480              | 640×352       | 1024×1024      | 1024�1024     |
+| Frames                            | 33                   | 124           | 1 (images)     | 1 (images)    |
+| Rank/alpha                        | 16/16                | 8/8           | 16/16          | 8/8           |
+| Training steps                    | 2000                 | 2000          | 2000           | 2000          |
+| Save every N steps, state         | 100, on              | 100, on       | 100, on        | 100, on       |
+| Sample inference steps            | 20                   | 10            | 20             | 50            |
+
+[FLUX.2 dev](reference/flux2.md) uses the fixed FLUX.2 shift schedule, AdamW8bit, scaled FP8 and 29 swapped blocks. Sample guidance defaults to 4. Its four-step measurements cover training up to 1024 px. Use the smoke preset to check setup before a longer Run.
 
 Qwen-Image 2.1 trains on images only, with runtime FP8 scaling of the BF16 DiT and the
 block swapping in [its reference guide](reference/qwen21.md). Its sizes and memory
 settings come from that guide's target-PC measurements; upstream marks the architecture
 experimental. Editing with control images is not supported yet.
 
-Size, frames, rank and sample steps are the largest configurations measured in the
+For Wan and H3, size, frames, rank and sample steps are the largest configurations measured in the
 production trial (see [measured presets](#duplicates-and-presets)). 600 steps is the
 owner's experience of where samples first change visibly; the 2000-step default leaves
 room to train past that point. Neither is a measured learning result: the trial's human

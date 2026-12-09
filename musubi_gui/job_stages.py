@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+from musubi_gui.families import IMAGE_ONLY
+from musubi_gui.flux2 import flux2_stages
 from musubi_gui.h3 import add_image_flags, h3_stages
 from musubi_gui.job_models import Job
 from musubi_gui.qwen21 import qwen21_stages
@@ -17,7 +19,7 @@ def effective_settings(job: Job, settings: Settings) -> Settings:
     return settings.model_copy(update={"models": {**settings.models, **job.config.components}})
 
 
-RECIPE_STAGES = {"wan": wan_stages, "h3": h3_stages, "qwen21": qwen21_stages}
+RECIPE_STAGES = {"wan": wan_stages, "h3": h3_stages, "qwen21": qwen21_stages, "flux2": flux2_stages}
 
 
 def _set_argument(args: list[str], flag: str, value: str) -> None:
@@ -108,12 +110,14 @@ def stage_templates(job: Job, settings: Settings, run: Path, cache: Path, kinds:
             if job.family == "wan" and config.sample_frames == 1:
                 _set_argument(args, "--output_type", "images")
             _set_argument(args, "--prompt", config.sample_prompt)
+            if job.family == "flux2":
+                _set_argument(args, "--embedded_cfg_scale", str(config.sample_guidance))
             _set_argument(args, "--infer_steps", str(config.sample_steps))
             _set_argument(args, "--seed", str(config.seed))
             stage.preview_memory = resolve_preview_memory(job, settings, native=False)
             _set_argument(args, "--blocks_to_swap", str(stage.preview_memory["blocks_to_swap"]))
-            if job.family == "qwen21":
-                if not config.fp8_scaled:
+            if job.family in IMAGE_ONLY:
+                if job.family == "qwen21" and not config.fp8_scaled:
                     args.remove("--fp8_scaled")
                 index = args.index("--image_size")
             else:

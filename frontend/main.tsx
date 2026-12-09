@@ -556,7 +556,9 @@ function App() {
                   <details>
                     <summary>
                       Model component paths{' '}
-                      <span>Wan 2.2 · MiniMax H3 · Qwen-Image 2.1</span>
+                      <span>
+                        Wan 2.2 · MiniMax H3 · Qwen-Image 2.1 · FLUX.2 [dev]
+                      </span>
                     </summary>
                     <div className="columns">
                       {Object.entries(componentLabels).map(([key, label]) => (

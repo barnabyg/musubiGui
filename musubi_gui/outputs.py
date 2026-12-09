@@ -33,7 +33,7 @@ VIDEOS = {".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v"}
 AUDIO = {".aac", ".flac", ".m4a", ".mp3", ".ogg", ".opus", ".wav"}
 CHECKPOINTS = {".safetensors", ".pt", ".pth", ".ckpt"}
 # How each family's in-run previews relate to the trained model.
-PREVIEW_SCOPE = {"wan": "low-noise expert only", "h3": "H3", "qwen21": "Qwen-Image 2.1"}
+PREVIEW_SCOPE = {"wan": "low-noise expert only", "h3": "H3", "qwen21": "Qwen-Image 2.1", "flux2": "FLUX.2 dev"}
 BEING_DELETED = "This Run is being deleted, so its outputs are no longer offered."
 WINDOWS_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"{port}{n}" for port in ["COM", "LPT"] for n in range(1, 10))}
 

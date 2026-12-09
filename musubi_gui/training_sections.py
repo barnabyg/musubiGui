@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
+from musubi_gui.families import IMAGE_ONLY
 from musubi_gui.run_paths import RunPaths
 from musubi_gui.video_sampling import source_rate, source_rates, video_sections
 
@@ -81,9 +82,19 @@ def plan_sections(job: "Job", items: list[dict[str, Any]], run: Path, cache: Pat
                     )
                 )
     if not sections:
-        # Nothing to train yet, so review previews the form a video section takes.
+        # Show a valid section shape even before the user has selected any media.
         jsonl = config / "dataset.jsonl" if job.family == "h3" else None
-        sections.append(Section("", "video", None, None, run / "media", cache / "dataset", jsonl))
+        sections.append(
+            Section(
+                "",
+                "image" if job.family in IMAGE_ONLY else "video",
+                None,
+                None,
+                run / "media",
+                cache / "dataset",
+                jsonl,
+            )
+        )
     return sections
 
 
