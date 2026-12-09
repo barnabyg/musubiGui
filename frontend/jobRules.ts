@@ -52,6 +52,13 @@ export function fieldProblems(
   hasVideos = true,
 ) {
   const problems: Record<string, string> = {};
+  if (
+    family === 'flux2' &&
+    (typeof config.sample_guidance !== 'number' ||
+      !Number.isFinite(config.sample_guidance) ||
+      config.sample_guidance < 0)
+  )
+    problems.sample_guidance = 'Enter a non-negative number.';
   if (family === 'flux2' && config.timestep_sampling !== 'flux2_shift')
     problems.timestep_sampling = 'Choose FLUX.2 shift.';
   if (family === 'h3' && config.timestep_sampling !== 'uniform')
@@ -202,6 +209,7 @@ const errorFields: [RegExp, string][] = [
   [/^Gradient accumulation:/, 'gradient_accumulation'],
   [/^Checkpoint interval:/, 'save_every'],
   [/^Checkpoint retention:/, 'keep_checkpoints'],
+  [/^Sample guidance:/, 'sample_guidance'],
   [/^Sample steps:/, 'sample_steps'],
   [/^Preview interval:/, 'preview_every'],
   [/^Learning rate:/, 'learning_rate'],

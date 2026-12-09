@@ -191,12 +191,13 @@ class JobStore:
                 raise ValueError("Select a different model for conversion.")
             draft = conversion_draft(old, conversion.family)
             if not conversion.confirmed:
+                before, after = old.config.model_dump(), draft.config.model_dump()
                 return {
                     "draft": draft.model_dump(),
                     "changes": [
-                        {"field": key, "before": value, "after": draft.config.model_dump()[key]}
-                        for key, value in old.config.model_dump().items()
-                        if draft.config.model_dump()[key] != value
+                        {"field": key, "before": before.get(key), "after": after.get(key)}
+                        for key in before | after
+                        if before.get(key) != after.get(key)
                     ],
                     "message": "Model/task-specific recipe, components, frame count and memory options are replaced. Shared controls and the previous revision are retained. Review the converted draft before preparing.",
                 }

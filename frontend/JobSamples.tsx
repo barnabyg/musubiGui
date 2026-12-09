@@ -84,11 +84,12 @@ export function JobSamples({
             />
             {fields.problemText('sample_prompt')}
           </label>
-          {job.family === 'flux2' && (
-            <p className="hint">
-              FLUX.2 [dev] uses guidance 4 and encodes the prompt on the CPU.
-            </p>
-          )}
+          {job.family === 'flux2' &&
+            fields.number(
+              'Sample guidance',
+              'sample_guidance',
+              'FLUX.2 [dev] defaults to 4. This controls prompt guidance for previews and the final sample. Mistral encodes the prompt on the CPU.',
+            )}
           {fields.number('Sample inference steps', 'sample_steps')}
           <SampleGeometry
             job={job}

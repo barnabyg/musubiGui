@@ -26,6 +26,7 @@ def preview_prompt(job: "Job") -> list[dict[str, Any]]:
             "height": height,
             "frame_count": frames,
             "sample_steps": config.sample_steps,
+            **({"guidance_scale": config.sample_guidance} if job.family == "flux2" else {}),
         }
     ]
 

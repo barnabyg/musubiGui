@@ -110,6 +110,8 @@ def stage_templates(job: Job, settings: Settings, run: Path, cache: Path, kinds:
             if job.family == "wan" and config.sample_frames == 1:
                 _set_argument(args, "--output_type", "images")
             _set_argument(args, "--prompt", config.sample_prompt)
+            if job.family == "flux2":
+                _set_argument(args, "--embedded_cfg_scale", str(config.sample_guidance))
             _set_argument(args, "--infer_steps", str(config.sample_steps))
             _set_argument(args, "--seed", str(config.seed))
             stage.preview_memory = resolve_preview_memory(job, settings, native=False)

@@ -42,6 +42,7 @@ export type JobConfig = {
   sample_memory_policy?: 'automatic' | 'conservative';
   sample_prompt: string;
   sample_steps: number;
+  sample_guidance?: number | null;
   sample_width?: number | null;
   sample_height?: number | null;
   sample_frames?: number | null;

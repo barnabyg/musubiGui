@@ -60,6 +60,7 @@ class JobConfig(BaseModel):
     sample_memory_policy: Literal["automatic", "conservative"] = "automatic"
     sample_prompt: str = CAPTION
     sample_steps: int = 4
+    sample_guidance: float | None = Field(default=None, exclude_if=lambda value: value is None)
     # None preserves the resolved geometry of released version-one Jobs and exports.
     sample_width: int | None = Field(default=None, exclude_if=lambda value: value is None)
     sample_height: int | None = Field(default=None, exclude_if=lambda value: value is None)
@@ -90,6 +91,7 @@ def smoke_config(family: str) -> JobConfig:
             blocks_to_swap=29,
             steps=4,
             sample_steps=12,
+            sample_guidance=4.0,
         )
     if family == "qwen21":
         return JobConfig(
@@ -296,6 +298,7 @@ SMOKE_CONTROLS = (
     "preview_every",
     "sample_prompt",
     "sample_steps",
+    "sample_guidance",
     "sample_width",
     "sample_height",
     "sample_frames",

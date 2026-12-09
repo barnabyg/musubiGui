@@ -57,6 +57,8 @@ test('FLUX.2 [dev] uses the image recipe from model settings through the final s
     await field('Generate a final sample').check();
     await expect(field('Sample duration (seconds)')).toHaveCount(0);
     await expect(field('Sample inference steps')).toHaveValue('50');
+    await expect(field('Sample guidance')).toHaveValue('4');
+    await field('Sample guidance').fill('3.5');
     await field('Sample prompt').fill('A monochrome fractal.');
     await page
       .getByRole('button', { name: 'Review configuration', exact: true })

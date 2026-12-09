@@ -18,6 +18,8 @@ def configuration_errors(job: Job, *, has_videos: bool = True) -> list[str]:
     sampling = config.sample_enabled or config.preview_every > 0
     needs_frames = has_videos
     errors: list[str] = []
+    if job.family == "flux2" and (config.sample_guidance is None or config.sample_guidance < 0):
+        errors.append("Sample guidance: enter a non-negative number.")
     if sampling:
         multiple = GEOMETRY_MULTIPLE[job.family]
         for dimension in ("width", "height"):
