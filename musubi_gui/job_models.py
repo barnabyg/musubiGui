@@ -4,7 +4,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from musubi_gui.families import GEOMETRY_MULTIPLE, QWEN21_RECIPE, Family
+from musubi_gui.families import GEOMETRY_MULTIPLE, IMAGE_RECIPE, Family
 from musubi_gui.recipe import CAPTION
 from musubi_gui.redaction import redact
 from musubi_gui.wan_pair import PAIRED_RECIPE
@@ -40,7 +40,7 @@ class JobConfig(BaseModel):
     alpha: int = 8
     learning_rate: float = 0.0001
     optimizer: Literal["AdamW", "AdamW8bit"] = "AdamW"
-    timestep_sampling: Literal["shift", "sigmoid", "uniform", "qwen_shift"] = "shift"
+    timestep_sampling: Literal["shift", "sigmoid", "uniform", "qwen_shift", "flux2_shift"] = "shift"
     sigmoid_scale: float = 1.0
     discrete_flow_shift: float = 3.0
     steps: int = 2
@@ -79,9 +79,21 @@ def smoke_config(family: str) -> JobConfig:
     H3 and Qwen-Image 2.1 fields missing from saved revisions and exports resolve to these values,
     so they must stay fixed.
     """
+    if family == "flux2":
+        return JobConfig(
+            recipe=IMAGE_RECIPE,
+            timestep_sampling="flux2_shift",
+            width=512,
+            height=512,
+            frames=1,
+            optimizer="AdamW8bit",
+            blocks_to_swap=29,
+            steps=4,
+            sample_steps=12,
+        )
     if family == "qwen21":
         return JobConfig(
-            recipe=QWEN21_RECIPE,
+            recipe=IMAGE_RECIPE,
             timestep_sampling="qwen_shift",
             width=512,
             height=512,
@@ -110,6 +122,7 @@ def default_config(family: str) -> JobConfig:
     size: dict[str, Any] = {
         "wan": {"width": 832, "height": 480, "frames": 33, "rank": 16, "alpha": 16, "sample_steps": 20},
         "h3": {"width": 640, "height": 352, "rank": 8, "alpha": 8, "sample_steps": 10},
+        "flux2": {"width": 1024, "height": 1024, "sample_steps": 50},
         "qwen21": {"width": 1024, "height": 1024, "rank": 16, "alpha": 16, "sample_steps": 20},
     }[family]
     return smoke_config(family).model_copy(
@@ -168,7 +181,7 @@ class JobDraft(BaseModel):
     @classmethod
     def family_defaults(cls, value: Any) -> Any:
         family = value.get("family") if isinstance(value, dict) else None
-        if family in {"h3", "qwen21"}:
+        if family in {"h3", "qwen21", "flux2"}:
             supplied = value.get("config", {})
             if isinstance(supplied, dict):
                 return {**value, "config": {**smoke_config(family).model_dump(), **supplied}}
@@ -230,7 +243,7 @@ class Preset(NamedPreset):
         return value
 
 
-# Capacity configurations measured on the target PC in #26; see docs/reference/evidence/production-trial.json.
+# Capacity configurations measured on the target PC.
 # Applying one replaces only these memory-bound controls, so model components, prompt, steps,
 # learning rate and checkpoint cadence stay as the job has them.
 MEASURED_CONTROLS = (
@@ -249,6 +262,12 @@ MEASURED_CONTROLS = (
 MEASURED_PRESETS = {
     preset.id: preset
     for preset in [
+        Preset(
+            id="measured-flux2-1024x1024-r8",
+            name="Measured · FLUX.2 [dev] 1024×1024 · rank 8",
+            family="flux2",
+            config=default_config("flux2"),
+        ),
         Preset(
             id="measured-wan-832x480x33-r16",
             name="Measured · Wan 832×480 · 33 frames · rank 16",
@@ -291,6 +310,9 @@ SMOKE_PRESETS = {
             config=smoke_config("wan").model_copy(
                 update={"recipe": PAIRED_RECIPE, "expert_interval": 1, "steps": 4, "save_state": True}
             ),
+        ),
+        Preset(
+            id="smoke-flux2", name="Smoke test · FLUX.2 [dev] · 4 steps", family="flux2", config=smoke_config("flux2")
         ),
         Preset(id="smoke-h3", name="Smoke test · H3 · 2 steps", family="h3", config=smoke_config("h3")),
     ]

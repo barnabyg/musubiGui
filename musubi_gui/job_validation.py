@@ -2,7 +2,8 @@
 
 import math
 
-from musubi_gui.families import COMPONENTS, GEOMETRY_MULTIPLE, QWEN21_RECIPE
+from musubi_gui.families import COMPONENTS, GEOMETRY_MULTIPLE, IMAGE_ONLY, IMAGE_RECIPE, RECIPE_NAMES
+from musubi_gui.flux2 import FLUX2_MAX_BLOCKS_TO_SWAP
 from musubi_gui.job_models import Job
 from musubi_gui.qwen21 import QWEN21_MAX_BLOCKS_TO_SWAP
 from musubi_gui.wan_pair import MAX_PHASES, PAIRED_RECIPE, alternating_phases, paired_phases
@@ -31,11 +32,13 @@ def configuration_errors(job: Job, *, has_videos: bool = True) -> list[str]:
                 errors.append("Sample duration: Wan requires 4*n+1 frames, or one frame for an image sample.")
             elif job.family == "h3" and (not 124 <= frames <= 345 or (frames - 5) % 17):
                 errors.append("Sample duration: H3 requires 17*n+5 frames between 124 and 345 (24 fps).")
-            elif job.family == "qwen21" and config.sample_frames is not None and frames != 1:
-                errors.append("Sample duration: Qwen-Image 2.1 samples are single images; use one frame.")
+            elif job.family in IMAGE_ONLY and config.sample_frames is not None and frames != 1:
+                errors.append(f"Sample duration: {RECIPE_NAMES[job.family]} samples are single images; use one frame.")
     if job.family == "h3" and config.timestep_sampling != "uniform":
         errors.append("Timestep strategy: the pinned H3 trainer supports uniform sampling only.")
     if job.family == "wan":
+        if config.timestep_sampling == "flux2_shift":
+            errors.append("Timestep strategy: FLUX.2 shift requires a FLUX.2 job.")
         if config.timestep_sampling in {"shift", "sigmoid"} and not 0.001 <= config.sigmoid_scale <= 1000:
             errors.append("Sigmoid scale: enter a finite number from 0.001 to 1000 for stable sampling.")
         if config.timestep_sampling == "shift" and not 0.001 <= config.discrete_flow_shift <= 1000:
@@ -78,26 +81,39 @@ def configuration_errors(job: Job, *, has_videos: bool = True) -> list[str]:
             errors.append("Frame extraction: enter a slide stride of at least one frame.")
         if has_videos and config.frame_extraction == "uniform" and config.frame_sample < 2:
             errors.append("Frame extraction: uniform sampling needs at least two windows per clip; use head for one.")
-    elif job.family == "qwen21":
-        if config.recipe != QWEN21_RECIPE:
-            errors.append("Recipe: Qwen-Image 2.1 supports text-to-image LoRA training only.")
-        if config.timestep_sampling not in {"qwen_shift", "shift", "sigmoid", "uniform"}:
-            errors.append("Timestep strategy: choose Qwen shift, shift, sigmoid or uniform.")
-        if config.timestep_sampling in {"shift", "sigmoid", "qwen_shift"} and not 0.001 <= config.sigmoid_scale <= 1000:
-            errors.append("Sigmoid scale: enter a finite number from 0.001 to 1000 for stable sampling.")
-        if config.timestep_sampling == "shift" and not 0.001 <= config.discrete_flow_shift <= 1000:
-            errors.append("Flow shift: enter a finite number from 0.001 to 1000 for stable sampling.")
-        if config.width < 64 or config.height < 64 or config.width % 32 or config.height % 32:
-            errors.append("Geometry: Qwen-Image 2.1 width and height must be at least 64 and multiples of 32.")
-        if not 0 <= config.blocks_to_swap <= QWEN21_MAX_BLOCKS_TO_SWAP:
-            errors.append(
-                f"Block swapping: select between 0 and {QWEN21_MAX_BLOCKS_TO_SWAP} of the 32 Qwen-Image 2.1 blocks; "
-                "the pinned upstream rejects higher values."
-            )
+    elif job.family in IMAGE_ONLY:
+        name = RECIPE_NAMES[job.family]
+        multiple = GEOMETRY_MULTIPLE[job.family]
+        if config.recipe != IMAGE_RECIPE:
+            errors.append(f"Recipe: {name} supports text-to-image LoRA training only.")
+        if config.width < 64 or config.height < 64 or config.width % multiple or config.height % multiple:
+            errors.append(f"Geometry: {name} width and height must be at least 64 and multiples of {multiple}.")
         if config.block_swap_h2d_only:
             errors.append("Memory: H2D-only swapping belongs to the H3 recipe.")
         if config.frames != 1:
-            errors.append("Frames: Qwen-Image 2.1 trains on single images; use one frame.")
+            errors.append(f"Frames: {name} trains on single images; use one frame.")
+        if job.family == "flux2":
+            if config.timestep_sampling != "flux2_shift":
+                errors.append("Timestep strategy: the FLUX.2 [dev] recipe requires FLUX.2 shift.")
+            if not config.fp8_scaled:
+                errors.append("Memory: the FLUX.2 [dev] recipe requires scaled FP8 transformer weights.")
+            if not 0 <= config.blocks_to_swap <= FLUX2_MAX_BLOCKS_TO_SWAP:
+                errors.append(f"Block swapping: select between 0 and {FLUX2_MAX_BLOCKS_TO_SWAP} for FLUX.2 [dev].")
+        else:
+            if config.timestep_sampling not in {"qwen_shift", "shift", "sigmoid", "uniform"}:
+                errors.append("Timestep strategy: choose Qwen shift, shift, sigmoid or uniform.")
+            if (
+                config.timestep_sampling in {"shift", "sigmoid", "qwen_shift"}
+                and not 0.001 <= config.sigmoid_scale <= 1000
+            ):
+                errors.append("Sigmoid scale: enter a finite number from 0.001 to 1000 for stable sampling.")
+            if config.timestep_sampling == "shift" and not 0.001 <= config.discrete_flow_shift <= 1000:
+                errors.append("Flow shift: enter a finite number from 0.001 to 1000 for stable sampling.")
+            if not 0 <= config.blocks_to_swap <= QWEN21_MAX_BLOCKS_TO_SWAP:
+                errors.append(
+                    f"Block swapping: select between 0 and {QWEN21_MAX_BLOCKS_TO_SWAP} of the 32 Qwen-Image 2.1 blocks; "
+                    "the pinned upstream rejects higher values."
+                )
     else:
         if config.recipe != "guidance-loss":
             errors.append(

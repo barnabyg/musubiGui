@@ -10,7 +10,8 @@ from fastapi import HTTPException
 
 from musubi_gui.diagnostics import upstream_revision
 from musubi_gui.disk_estimate import check_volumes, estimate_disk, free_space_reader
-from musubi_gui.families import COMPONENTS, GEOMETRY_MULTIPLE, IMAGE_ONLY
+from musubi_gui.families import COMPONENTS, GEOMETRY_MULTIPLE, IMAGE_ONLY, RECIPE_NAMES
+from musubi_gui.flux2 import validate_flux2
 from musubi_gui.h3 import validate_h3
 from musubi_gui.job_models import Job
 from musubi_gui.job_review_datasets import ReviewMessages, add_duplicate_warnings, plan_job_windows, review_items
@@ -36,7 +37,7 @@ H3_IMAGE_WARNINGS = (
     "H3 images: upstream advises stating the absence of sound in each image's caption, such as a sound: field describing "
     "a silent still. Captions belong to the dataset, so editing them affects every other model using it. This application doesn't change them.",
 )
-VALIDATORS = {"wan": validate_wan, "h3": validate_h3, "qwen21": validate_qwen21}
+VALIDATORS = {"wan": validate_wan, "h3": validate_h3, "qwen21": validate_qwen21, "flux2": validate_flux2}
 # Above this share one section can swamp the others without notice, such as 200 images beside 10 clips.
 BALANCE_WARNING_SHARE = 0.8
 
@@ -98,6 +99,11 @@ def review_job(root: Path, job: Job, settings: Settings, *, fixture_mode: bool =
         warnings.append(
             "Alternating experts has only been tested at small size (256×256, 17 frames, rank 8). Whether it "
             "learns anything useful, and whether full-size runs fit in memory, haven't been tested."
+        )
+    if job.family == "flux2":
+        warnings.append(
+            "Experimental FLUX.2 [dev]: Mistral encodes captions on the CPU. Allow about 46 GiB of RAM "
+            "for encoding. Short training trials on the RTX 3090 used rank 8, 29 swapped blocks and up to 1024×1024."
         )
     if job.family == "h3" and job.config.width * job.config.height > 640 * 352:
         warnings.append(
@@ -191,7 +197,7 @@ def review_job(root: Path, job: Job, settings: Settings, *, fixture_mode: bool =
                 videos = sum(item["kind"] == "video" for item in reviewed)
                 if job.family in IMAGE_ONLY and videos:
                     errors.add(
-                        f'Dataset "{dataset["name"]}": Qwen-Image 2.1 trains on still images only, and this dataset '
+                        f'Dataset "{dataset["name"]}": {RECIPE_NAMES[job.family]} trains on still images only, and this dataset '
                         f"includes {videos} video{'s' if videos != 1 else ''}. Choose an image dataset or exclude its videos.",
                         field=f"dataset-{entry.dataset_id}",
                     )
