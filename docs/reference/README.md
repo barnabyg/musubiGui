@@ -12,9 +12,10 @@ training code; install or update it through Settings first. Ordinary verificatio
 .venv\Scripts\python.exe -m musubi_gui.reference wan
 .venv\Scripts\python.exe -m musubi_gui.reference h3
 .venv\Scripts\python.exe -m musubi_gui.reference qwen21
+.venv\Scripts\python.exe -m musubi_gui.reference flux2
 ```
 
-Each command prepares an original synthetic moving-square fixture, writes dataset TOML,
+Each command prepares an original synthetic square fixture, writes dataset TOML,
 executes latent caching → text caching → two LoRA training steps → sample generation,
 then decodes the sample. H3 adds a same-stem PCM sine-tone sidecar and requires 100%
 real-audio supervision in the latent-cache summary and decodable generated audio.
@@ -22,6 +23,8 @@ The synthetic fixture media/captions contain no downloaded/private media and mea
 execution rather than model quality. Qwen-Image 2.1 uses two synthetic 512×512 images
 instead of the clip, writes a PNG sample, and lays out the processor from the model download's
 `processor` folder so its stages run with Hugging Face access off; see [its guide](qwen21.md).
+
+FLUX.2 dev also uses two still images. Its [setup guide](flux2.md) covers the ten Mistral shards and the separate processor files needed for offline execution.
 
 Prerequisites: the [target hardware](../../README.md#target-hardware), Git, the managed
 Python environment with the supported upstream's dependencies, and the components listed in the
@@ -56,7 +59,7 @@ pass the execution support gate on this machine. Human playback/quality review r
 recommended. Successful smoke tests do not demonstrate useful learning or
 production-resolution performance.
 
-Follow [Wan](wan.md), [H3](h3.md) and [Qwen-Image 2.1](qwen21.md) for recipes, actual evidence, limitations and manual checks.
+Follow [Wan](wan.md), [H3](h3.md), [Qwen-Image 2.1](qwen21.md) and [FLUX.2 dev](flux2.md) for recipes, actual evidence, limitations and manual checks.
 The runner is intentionally limited to these recipes: no I2V/Ref2VA, full fine-tuning,
 caption automation, remote hosting, job queue or resume support is introduced.
 
@@ -64,6 +67,7 @@ caption automation, remote hosting, job queue or resume support is introduced.
 
 - [Wan](wan.md): Wan 2.2 recipe, alternating high/low workflow, target-PC trials, network access and measured disk use.
 - [H3](h3.md): MiniMax H3 recipe, target-PC trials including images and Triton on Windows, and measured disk use.
+- [FLUX.2 dev](flux2.md) covers model setup, CPU text encoding, measurements and a GPU smoke check.
 - [Qwen-Image 2.1](qwen21.md): components, the text-to-image recipe, target-PC capacity, measured disk use and ComfyUI conversion.
 - [Offline Wan weight conversion](wan-conversion.md): converting existing scaled-FP8 Wan files to the native FP16 inputs the recipe needs.
 - [Musubi Tuner caching](caching.md): how the pinned upstream builds and reuses latent and text caches, with a manual test.

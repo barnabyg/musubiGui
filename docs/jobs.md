@@ -1,6 +1,6 @@
 # Jobs
 
-Use **Jobs** in the sidebar to select a saved job, create a Wan, H3 or Qwen-Image 2.1 draft, or import a configuration. Opening or creating a job shows its dedicated editor without the job list. **Back to jobs** returns to the collection and asks before discarding unsaved edits.
+Use **Jobs** in the sidebar to select a saved job, create a Wan, H3, Qwen-Image 2.1 or [FLUX.2 dev](reference/flux2.md) draft, or import a configuration. Opening or creating a job shows its dedicated editor without the job list. **Back to jobs** returns to the collection and asks before discarding unsaved edits.
 
 Jobs waits for its library data before enabling creation, selection or import. An initial read failure retries once automatically; if loading still fails, use **Retry loading jobs**.
 

@@ -1,7 +1,7 @@
 # Musubi GUI
 
 A local Windows LoRA training application with a **project-managed musubi-tuner checkout**.
-It supports Wan 2.2 A14B T2V, MiniMax H3 T2VA and Qwen-Image 2.1 text-to-image (experimental)
+It supports Wan 2.2 A14B T2V, MiniMax H3 T2VA and experimental text-to-image training with Qwen-Image 2.1 and [FLUX.2 dev](docs/reference/flux2.md)
 on the [target hardware](#target-hardware).
 React/TypeScript provides the interface; FastAPI serves the local API and a durable worker
 manages preparation and training.
@@ -9,7 +9,7 @@ manages preparation and training.
 Register existing datasets or upload into managed folders, browse images/video/audio,
 and edit authoritative `.txt` captions with immediate saves, conflict detection and
 recoverable history. Selection, exclusions and previewed bulk edits preserve originals.
-Save Wan, H3 and Qwen-Image 2.1 job drafts, inspect generated configuration, and reuse presets or versioned
+Save Wan, H3, Qwen-Image 2.1 and FLUX.2 dev job drafts, inspect generated configuration, and reuse presets or versioned
 imports/exports. Runs keep immutable media/caption snapshots, tracked cache validity,
 logs, a single-GPU queue, output playback and revision comparisons.
 
@@ -117,7 +117,7 @@ Complete saved optimizer state can be restored as a new segment, within the
 [limits of saved state](docs/runs-saved-state.md).
 
 Run the measured Wan/H3 acceptance scenarios with `.venv\Scripts\python.exe -m musubi_gui.reference wan`
-or the same command ending in `h3` or `qwen21`. See [reference workflows](docs/reference/README.md)
+or the same command ending in `h3`, `qwen21` or `flux2`. See [reference workflows](docs/reference/README.md)
 for compatible weights, exact recipes, evidence and unresolved support limits.
 
 ## Target hardware
@@ -136,6 +136,6 @@ bundled in GUI releases.
 Model weights retain their model-card licences. In particular, consult the
 [MiniMax H3 Community License](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE),
 the [Qwen-Image 2.1 model card](https://huggingface.co/Qwen/Qwen-Image-2.1)
-and the model cards before using or redistributing weights. The original synthetic fixture
+and the [FLUX.2 dev model card](https://huggingface.co/black-forest-labs/FLUX.2-dev) before using or redistributing weights. The original synthetic fixture
 media and captions are dedicated to the public domain under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).

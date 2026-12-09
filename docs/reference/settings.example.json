@@ -16,6 +16,9 @@
     "h3_dit": "C:\\ai\\ai-toolkit\\models\\diffusion_models\\minimax_h3_fl2va_pruned_int8_convrot.safetensors",
     "h3_text": "C:\\ai\\ai-toolkit\\models\\text_encoders\\qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
     "h3_video_vae": "C:\\ai\\ai-toolkit\\models\\vae\\minimax_h3_video_vae_fp16.safetensors",
-    "h3_audio_vae": "C:\\ai\\ai-toolkit\\models\\vae\\minimax_h3_audio_vae_fp32.safetensors"
+    "h3_audio_vae": "C:\\ai\\ai-toolkit\\models\\vae\\minimax_h3_audio_vae_fp32.safetensors",
+    "flux2_dit": "C:\\docs\\git\\musubiGui\\models\\flux2-dev\\flux2-dev.safetensors",
+    "flux2_vae": "C:\\docs\\git\\musubiGui\\models\\flux2-dev\\ae.safetensors",
+    "flux2_text": "C:\\docs\\git\\musubiGui\\models\\flux2-dev\\text_encoder\\model-00001-of-00010.safetensors"
   }
 }
