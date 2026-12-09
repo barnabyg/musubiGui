@@ -167,7 +167,7 @@ def route_saved_states(train_utils: Any) -> None:
         setattr(train_utils, name, route(getattr(train_utils, name)))
 
 
-def cpu_sample_prompts(trainer: Any, cpu: Any) -> None:
+def cpu_sample_prompts(trainer: Any, torch: Any) -> None:
     """Only prompt preparation reads this accelerator's device on the pinned FLUX.2 trainer.
 
     Upstream caches repeated prompts and moves the resulting embeddings to CUDA for inference.
@@ -176,7 +176,14 @@ def cpu_sample_prompts(trainer: Any, cpu: Any) -> None:
     prepare = trainer.process_sample_prompts
 
     def encode(self: Any, args: Any, accelerator: Any, sample_prompts: str) -> Any:
-        return prepare(self, args, SimpleNamespace(device=cpu), sample_prompts)
+        # Accelerate limits training to one CPU thread. Mistral runs before training
+        # and benefits from parallel matrix operations on the target Windows host.
+        previous = torch.get_num_threads()
+        try:
+            torch.set_num_threads(min(8, os.cpu_count() or 1))
+            return prepare(self, args, SimpleNamespace(device=torch.device("cpu")), sample_prompts)
+        finally:
+            torch.set_num_threads(previous)
 
     trainer.process_sample_prompts = encode
 
@@ -202,7 +209,7 @@ def main() -> None:
         module = importlib.import_module("musubi_tuner." + name)
         trainer = getattr(module, attribute)
         if options.family == "flux2":
-            cpu_sample_prompts(trainer, module.torch.device("cpu"))
+            cpu_sample_prompts(trainer, module.torch)
         offset = os.environ.get("MUSUBI_EXPERT_STEP_OFFSET") if options.family == "wan" else None
         # Alternating Wan phases already name saves by cumulative expert step.
         step_offset = int(os.environ.get(ENVIRONMENT) or 0) if offset is None else 0

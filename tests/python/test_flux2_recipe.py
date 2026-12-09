@@ -95,9 +95,12 @@ def test_native_and_standalone_prompts_use_cpu_without_moving_denoiser() -> None
             return args, accelerator.device, sample_prompts
 
     accelerator = SimpleNamespace(device="cuda")
-    cpu_sample_prompts(Trainer, "cpu")
+    threads = []
+    torch = SimpleNamespace(device=str, get_num_threads=lambda: 1, set_num_threads=threads.append)
+    cpu_sample_prompts(Trainer, torch)
     assert Trainer().process_sample_prompts("args", accelerator, "prompts") == ("args", "cpu", "prompts")
     assert accelerator.device == "cuda"
+    assert 1 <= threads[0] <= 8 and threads[1:] == [1]
     generator = SimpleNamespace(prepare_text_inputs=lambda args, device, shared: (args, device, shared))
     use_cpu(generator, "cpu")
     assert generator.prepare_text_inputs("args", "cuda", "shared") == ("args", "cpu", "shared")
