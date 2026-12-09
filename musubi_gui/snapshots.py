@@ -57,6 +57,17 @@ def model_identity(path: str | Path) -> dict[str, Any]:
     }
 
 
+def component_identity(key: str, path: str) -> dict[str, Any]:
+    identity = model_identity(path)
+    if key == "flux2_text":
+        from musubi_gui.flux2 import text_shards
+        from musubi_gui.flux2_processor import REVISION
+
+        identity["processor"] = REVISION
+        identity["shards"] = [model_identity(shard) for shard in text_shards(Path(path))[1:]]
+    return identity
+
+
 def checkout_identity(checkout: Path) -> dict[str, str]:
     git = shutil.which("git")
     if not git:
@@ -237,7 +248,7 @@ def reviewed_identity(
     if not manifest["items"]:
         raise ValueError("No effective dataset items remain.")
     models = {
-        key: model_identity(value)
+        key: component_identity(key, value)
         for key, value in settings.models.items()
         if key.startswith(job.family + "_") and value
     }
@@ -427,8 +438,8 @@ def verify_inputs(run: dict[str, Any]) -> None:
             raise ValueError(
                 "Frozen dataset inputs changed or disappeared. Create a new preparation; the original run is retained."
             )
-    for identity in run.get("provenance", {}).get("models", {}).values():
-        if model_identity(identity["path"]) != identity:
+    for key, identity in run.get("provenance", {}).get("models", {}).items():
+        if component_identity(key, identity["path"]) != identity:
             raise ValueError("A model component changed after preparation. Prepare a new revision.")
     previous = run.get("provenance", {}).get("checkout")
     if previous and checkout_identity(Path(run["settings"]["checkout"])) != previous:

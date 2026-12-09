@@ -41,6 +41,9 @@ def preview_arguments(job: "Job", settings: Settings, run: Path) -> list[str]:
         args.extend(
             ["--t5", settings.models["wan_t5"], "--fp8_t5", "--vae", settings.models["wan_vae"], "--vae_cache_cpu"]
         )
+    elif job.family == "flux2":
+        # The training recipe already supplies the autoencoder and Mistral weights.
+        return args
     elif job.family == "qwen21":
         args.extend(
             ["--text_encoder", settings.models["qwen21_text"], "--fp8_vl", "--vae", settings.models["qwen21_vae"]]

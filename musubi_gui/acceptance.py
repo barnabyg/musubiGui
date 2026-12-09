@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from musubi_gui.acceptance_worker import tensor
-from musubi_gui.families import COMPONENTS, FAMILIES
+from musubi_gui.families import COMPONENTS, FAMILIES, Family
 from musubi_gui.settings import Settings, atomic_json, managed_settings, save_settings, validate_paths
 
 
@@ -83,6 +83,7 @@ def synthetic_checkout(root: Path, sample: Path) -> dict[str, str]:
         ("wan", "generate_video", None),
         ("minimax_h3", "generate_video", None),
         ("qwen_image_21", "generate_image", "qi21"),
+        ("flux_2", "generate_image", "f2d"),
     ]:
         for suffix, stage in [
             ("cache_latents", "latent_cache"),
@@ -157,6 +158,7 @@ def prepare(
     preview_images: bool = False,
     dataset_media: bool = False,
     qwen21: bool = False,
+    flux2: bool = False,
 ) -> dict[str, Any]:
     workspace = workspace.resolve()
     if workspace.exists():
@@ -220,10 +222,15 @@ def prepare(
                     (folder / f"image{index:02d}.txt").write_text(
                         "A red square on a blue background. No sound.", encoding="utf-8"
                     )
+        image_families: list[Family] = []
         if qwen21:
+            image_families.append("qwen21")
+        if flux2:
+            image_families.append("flux2")
+        for image_family in image_families:
             from PIL import Image, ImageDraw
 
-            folder = datasets / "qwen21-images"
+            folder = datasets / f"{image_family}-images"
             folder.mkdir()
             for index in range(2):
                 image = Image.new("RGB", (512, 512), "blue")
@@ -261,11 +268,12 @@ def prepare(
                 else None
             )
             registered[family] = dataset, images
-        qwen21_dataset = store.register("QWEN21 images", str(datasets / "qwen21-images")) if qwen21 else None
+        image_sets = {
+            name: store.register(f"{name.upper()} images", str(datasets / f"{name}-images")) for name in image_families
+        }
         library = store.register("Mixed media and invalid item", str(workspace / "library" / "media 资料"))
         scans = {item["id"] for pair in registered.values() for item in pair if item}
-        if qwen21_dataset:
-            scans.add(qwen21_dataset["id"])
+        scans.update(item["id"] for item in image_sets.values())
         if scan_library:
             scans.add(library["id"])
         # A scan probes each item in its own subprocess, so scanning the datasets at once roughly halves preparation.
@@ -310,18 +318,18 @@ def prepare(
                     manifest["jobs"].append(
                         {"id": job.id, "name": job.name, "family": family, "dataset_id": images["id"]}
                     )
-        if qwen21_dataset:
+        for image_family, image_set in image_sets.items():
             for number in [1, 2]:
                 job = jobs.create(
                     JobDraft(
-                        name=f"QWEN21 acceptance {number}",
-                        family="qwen21",
-                        datasets=[JobDataset(dataset_id=qwen21_dataset["id"])],
-                        config=smoke_config("qwen21").model_copy(update={"save_state": True}),
+                        name=f"{image_family.upper()} acceptance {number}",
+                        family=image_family,
+                        datasets=[JobDataset(dataset_id=image_set["id"])],
+                        config=smoke_config(image_family).model_copy(update={"save_state": True}),
                     )
                 )
                 manifest["jobs"].append(
-                    {"id": job.id, "name": job.name, "family": "qwen21", "dataset_id": qwen21_dataset["id"]}
+                    {"id": job.id, "name": job.name, "family": image_family, "dataset_id": image_set["id"]}
                 )
         manifest["library_dataset"] = library["id"]
         manifest["status"] = "ready"
@@ -350,6 +358,7 @@ def main() -> None:
     parser.add_argument(
         "--dataset-media", action="store_true", help="Add image-only and image-plus-video jobs for both families."
     )
+    parser.add_argument("--flux2", action="store_true", help="Add a FLUX.2 dev image dataset and two smoke jobs.")
     parser.add_argument("--qwen21", action="store_true", help="Add a Qwen-Image 2.1 image dataset and two smoke jobs.")
     parser.add_argument(
         "--preview-images",
@@ -369,6 +378,7 @@ def main() -> None:
             preview_images=args.preview_images,
             dataset_media=args.dataset_media,
             qwen21=args.qwen21,
+            flux2=args.flux2,
         )
     except (ValueError, OSError, subprocess.SubprocessError) as error:
         print(f"Acceptance preparation failed: {error}")

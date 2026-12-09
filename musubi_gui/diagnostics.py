@@ -239,6 +239,15 @@ def diagnostics(settings: Settings) -> dict[str, Any]:
     for name, value in settings.models.items():
         if value and not component_present(name, value):
             check(name, "error", "Model component is missing; select an existing file inside a configured model root.")
+    if settings.models.get("flux2_text"):
+        from musubi_gui import flux2_processor
+
+        ready = flux2_processor.available()
+        check(
+            "FLUX.2 dev processor",
+            "ok" if ready else "warning",
+            "Verified the local Mistral processor." if ready else flux2_processor.MISSING,
+        )
     if settings.models.get("qwen21_text"):
         # Imported here: the processor module reads snapshots, which import this module.
         from musubi_gui import qwen21_processor
